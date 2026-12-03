@@ -1,4 +1,5 @@
-use super::config::VehicleStopMetadata;
+use crate::model::traversal::stop_penalty::VehicleStopMetadata;
+
 use super::gtfs_stops::StopEdgeMapping;
 use super::model::TransitStopPenaltyModel;
 use routee_compass_core::model::traversal::{

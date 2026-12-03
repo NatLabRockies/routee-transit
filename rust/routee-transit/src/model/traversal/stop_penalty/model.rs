@@ -1,4 +1,3 @@
-use super::config::VehicleStopMetadata;
 use routee_compass_core::{
     algorithm::search::SearchTree,
     model::{
@@ -11,6 +10,8 @@ use routee_compass_core::{
 use routee_compass_powertrain::model::{energy_model_ops, fieldname};
 use std::collections::HashSet;
 use uom::{si::f64::Energy, ConstZero};
+
+use crate::model::traversal::stop_penalty::VehicleStopMetadata;
 
 /// Standalone traversal model that applies a GTFS kinetic energy stop penalty
 /// (`KE = 0.5 * mass * v^2`) on edges containing stops for a transit trip.
