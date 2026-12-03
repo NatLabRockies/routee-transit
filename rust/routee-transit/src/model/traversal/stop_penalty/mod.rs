@@ -5,6 +5,6 @@ pub mod model;
 pub mod service;
 
 pub use builder::TransitStopPenaltyBuilder;
-pub use config::{VehicleStopConfig, VehicleStopMetadata};
+pub use config::{TransitVehicleType, VehicleStopConfig, VehicleStopMetadata};
 pub use model::TransitStopPenaltyModel;
 pub use service::TransitStopPenaltyService;

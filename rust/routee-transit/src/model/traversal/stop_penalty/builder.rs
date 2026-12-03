@@ -1,8 +1,8 @@
-use super::config::{VehicleStopConfig, VehicleStopMetadata};
+use super::config::{TransitVehicleType, VehicleStopConfig, VehicleStopMetadata};
 use super::gtfs_stops::load_stop_edge_mapping;
 use super::service::TransitStopPenaltyService;
 use routee_compass_core::{
-    config::{ops::strip_type_from_config, ConfigJsonExtensions},
+    config::ConfigJsonExtensions,
     model::traversal::{TraversalModelBuilder, TraversalModelError, TraversalModelService},
 };
 use routee_compass_powertrain::model::energy_model_ops;
@@ -75,14 +75,6 @@ impl TraversalModelBuilder for TransitStopPenaltyBuilder {
                 vehicle_json["include_trip_energy"] = serde_json::Value::Bool(include_trip_energy);
             }
 
-            let (vehicle_json, vehicle_type) =
-                strip_type_from_config(&vehicle_json).map_err(|e| {
-                    TraversalModelError::BuildError(format!(
-                        "vehicle model missing 'type' field in '{}': {}",
-                        file_path, e
-                    ))
-                })?;
-
             let config: VehicleStopConfig = serde_json::from_value(vehicle_json).map_err(|e| {
                 TraversalModelError::BuildError(format!(
                     "failure reading vehicle configuration for '{}': {e}",
@@ -94,8 +86,8 @@ impl TraversalModelBuilder for TransitStopPenaltyBuilder {
             let energy_unit = config.energy_rate_unit.associated_energy_unit();
             let include_trip_energy = config.include_trip_energy.unwrap_or(true);
 
-            let metadata = match vehicle_type.as_str() {
-                "bev" => {
+            let metadata = match config.vehicle_type {
+                TransitVehicleType::Bev => {
                     let cap_val = config.battery_capacity.ok_or_else(|| {
                         TraversalModelError::BuildError(format!(
                             "missing 'battery_capacity' in BEV config '{}'",
@@ -124,17 +116,11 @@ impl TraversalModelBuilder for TransitStopPenaltyBuilder {
                         include_trip_energy,
                     }
                 }
-                "ice" => VehicleStopMetadata::Ice {
+                TransitVehicleType::Ice => VehicleStopMetadata::Ice {
                     mass_estimate,
                     energy_unit,
                     include_trip_energy,
                 },
-                _ => {
-                    return Err(TraversalModelError::BuildError(format!(
-                        "unknown vehicle model type in '{}': {}",
-                        file_path, vehicle_type
-                    )));
-                }
             };
 
             vehicle_library.insert(config.name, metadata);
