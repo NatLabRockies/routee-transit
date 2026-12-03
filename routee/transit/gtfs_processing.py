@@ -180,7 +180,10 @@ def copy_transit_config(
         traversal = search.get("traversal", {})
         models = traversal.get("models", [])
         for model in models:
-            if model.get("type") == "transit_energy" and "vehicle_input_files" in model:
+            if (
+                model.get("type") in ("energy", "transit_stop_penalty")
+                and "vehicle_input_files" in model
+            ):
                 model["vehicle_input_files"] = [
                     p
                     for p in model["vehicle_input_files"]
