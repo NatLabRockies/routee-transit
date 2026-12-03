@@ -1,4 +1,10 @@
-mod gtfs_stops;
-mod transit_stop_penalty_model;
+pub mod builder;
+pub mod config;
+pub mod gtfs_stops;
+pub mod model;
+pub mod service;
 
-pub use transit_stop_penalty_model::TransitStopPenaltyBuilder;
+pub use builder::TransitStopPenaltyBuilder;
+pub use config::{VehicleStopConfig, VehicleStopMetadata};
+pub use model::TransitStopPenaltyModel;
+pub use service::TransitStopPenaltyService;

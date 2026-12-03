@@ -1,58 +1,16 @@
-use super::gtfs_stops::{load_stop_edge_mapping, StopEdgeMapping};
+use super::config::VehicleStopMetadata;
 use routee_compass_core::{
     algorithm::search::SearchTree,
-    config::{ops::strip_type_from_config, ConfigJsonExtensions},
     model::{
         network::{Edge, EdgeId, Vertex},
         state::{InputFeature, StateModel, StateVariable, StateVariableConfig},
-        traversal::{
-            EdgeFrontierContext, TraversalModel, TraversalModelBuilder, TraversalModelError,
-            TraversalModelService,
-        },
-        unit::{EnergyRateUnit, EnergyUnit, RatioUnit},
+        traversal::{EdgeFrontierContext, TraversalModel, TraversalModelError},
+        unit::RatioUnit,
     },
 };
 use routee_compass_powertrain::model::{energy_model_ops, fieldname};
-use serde::Deserialize;
-use std::{
-    collections::{HashMap, HashSet},
-    path::Path,
-    sync::Arc,
-};
-use uom::{
-    si::f64::{Energy, Mass, Ratio},
-    ConstZero,
-};
-
-/// Vehicle metadata needed by the stop penalty traversal model.
-#[derive(Clone, Debug)]
-pub enum VehicleStopMetadata {
-    Bev {
-        mass_estimate: Mass,
-        energy_unit: EnergyUnit,
-        battery_capacity: Energy,
-        starting_soc: Ratio,
-        include_trip_energy: bool,
-    },
-    Ice {
-        mass_estimate: Mass,
-        energy_unit: EnergyUnit,
-        include_trip_energy: bool,
-    },
-}
-
-/// Minimal config extracted from each vehicle JSON file to obtain its name,
-/// mass estimate, energy units, battery capacity (for BEVs), and whether trip
-/// energy accumulation is enabled.
-#[derive(Deserialize)]
-struct VehicleStopConfig {
-    name: String,
-    mass_estimate_lbs: f64,
-    energy_rate_unit: EnergyRateUnit,
-    battery_capacity: Option<f64>,
-    battery_capacity_unit: Option<EnergyUnit>,
-    include_trip_energy: Option<bool>,
-}
+use std::collections::HashSet;
+use uom::{si::f64::Energy, ConstZero};
 
 /// Standalone traversal model that applies a GTFS kinetic energy stop penalty
 /// (`KE = 0.5 * mass * v^2`) on edges containing stops for a transit trip.
@@ -295,251 +253,16 @@ impl TraversalModel for TransitStopPenaltyModel {
     }
 }
 
-/// Service that holds stop-edge mappings and vehicle metadata, building a
-/// per-query [`TransitStopPenaltyModel`] based on `model_name` and `trip_id`.
-#[derive(Clone)]
-pub struct TransitStopPenaltyService {
-    pub vehicle_library: HashMap<String, VehicleStopMetadata>,
-    pub stop_edge_mapping: StopEdgeMapping,
-}
-
-impl TransitStopPenaltyService {
-    pub fn new(
-        vehicle_library: HashMap<String, VehicleStopMetadata>,
-        stop_edge_mapping: StopEdgeMapping,
-    ) -> Self {
-        Self {
-            vehicle_library,
-            stop_edge_mapping,
-        }
-    }
-}
-
-impl TraversalModelService for TransitStopPenaltyService {
-    fn build(
-        &self,
-        query: &serde_json::Value,
-    ) -> Result<Arc<dyn TraversalModel>, TraversalModelError> {
-        let model_name = query
-            .get("model_name")
-            .ok_or_else(|| {
-                TraversalModelError::BuildError("query missing 'model_name' field".to_string())
-            })?
-            .as_str()
-            .ok_or_else(|| {
-                TraversalModelError::BuildError("query 'model_name' is not a string".to_string())
-            })?;
-
-        let mut vehicle = self
-            .vehicle_library
-            .get(model_name)
-            .cloned()
-            .ok_or_else(|| {
-                TraversalModelError::BuildError(format!(
-                    "unknown vehicle model '{}', must be one of [{}]",
-                    model_name,
-                    self.vehicle_library
-                        .keys()
-                        .cloned()
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ))
-            })?;
-
-        if let VehicleStopMetadata::Bev {
-            battery_capacity,
-            starting_soc,
-            ..
-        } = &mut vehicle
-        {
-            if let Some(starting_energy) =
-                energy_model_ops::get_query_start_energy(query, *battery_capacity)?
-            {
-                *starting_soc =
-                    energy_model_ops::soc_from_energy(starting_energy, *battery_capacity).map_err(
-                        |e| {
-                            TraversalModelError::BuildError(format!(
-                                "Error building Transit Stop Penalty model due to {e}"
-                            ))
-                        },
-                    )?;
-            }
-        }
-
-        let trip_id = query
-            .get("trip_id")
-            .and_then(|v| v.as_str())
-            .map(String::from);
-
-        let include_stop_penalty = query
-            .get("include_stop_penalty")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(true);
-
-        let stop_edges = match &trip_id {
-            Some(tid) => self.stop_edge_mapping.get(tid).cloned().unwrap_or_default(),
-            None => HashSet::new(),
-        };
-
-        if let Some(tid) = &trip_id {
-            log::debug!(
-                "transit stop penalty query for trip_id='{}': {} stop edges, include_stop_penalty={}",
-                tid,
-                stop_edges.len(),
-                include_stop_penalty
-            );
-        }
-
-        let model = TransitStopPenaltyModel::new(vehicle, stop_edges, include_stop_penalty);
-        Ok(Arc::new(model))
-    }
-}
-
-/// Builder that reads vehicle config files (for mass estimates) and the GTFS
-/// stop-edge mapping file to construct a [`TransitStopPenaltyService`].
-pub struct TransitStopPenaltyBuilder {}
-
-impl TraversalModelBuilder for TransitStopPenaltyBuilder {
-    fn build(
-        &self,
-        parameters: &serde_json::Value,
-    ) -> Result<Arc<dyn TraversalModelService>, TraversalModelError> {
-        let parent_key = String::from("transit stop penalty traversal model");
-
-        let vehicle_files = parameters
-            .get_config_array(&"vehicle_input_files", &parent_key)
-            .map_err(|e| TraversalModelError::BuildError(e.to_string()))?;
-
-        let stop_edge_mapping_file = parameters
-            .get("stop_edge_mapping_input_file")
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| {
-                TraversalModelError::BuildError(String::from(
-                    "missing key 'stop_edge_mapping_input_file'",
-                ))
-            })?;
-        let stop_edge_mapping =
-            load_stop_edge_mapping(&std::path::PathBuf::from(stop_edge_mapping_file))?;
-
-        let top_level_include_trip_energy: Option<bool> = parameters
-            .get("include_trip_energy")
-            .and_then(|v| v.as_bool());
-
-        let mut vehicle_library: HashMap<String, VehicleStopMetadata> = HashMap::new();
-        for vehicle_file in vehicle_files {
-            let file_path = vehicle_file.as_str().ok_or_else(|| {
-                TraversalModelError::BuildError("vehicle file path must be a string".to_string())
-            })?;
-
-            let vehicle_config = config::Config::builder()
-                .add_source(config::File::with_name(file_path))
-                .build()
-                .map_err(|e| {
-                    TraversalModelError::BuildError(format!(
-                        "failed to read vehicle config file '{}': {}",
-                        file_path, e
-                    ))
-                })?;
-
-            let mut vehicle_json = vehicle_config
-                .try_deserialize::<serde_json::Value>()
-                .map_err(|e| {
-                    TraversalModelError::BuildError(format!(
-                        "failed to parse vehicle config file '{}': {}",
-                        file_path, e
-                    ))
-                })?
-                .normalize_file_paths(Path::new(file_path), None)
-                .map_err(|e| {
-                    TraversalModelError::BuildError(format!(
-                        "failed to normalize file paths in vehicle config file '{}': {}",
-                        file_path, e
-                    ))
-                })?;
-
-            if let Some(include_trip_energy) = top_level_include_trip_energy {
-                vehicle_json["include_trip_energy"] = serde_json::Value::Bool(include_trip_energy);
-            }
-
-            let (vehicle_json, vehicle_type) =
-                strip_type_from_config(&vehicle_json).map_err(|e| {
-                    TraversalModelError::BuildError(format!(
-                        "vehicle model missing 'type' field in '{}': {}",
-                        file_path, e
-                    ))
-                })?;
-
-            let config: VehicleStopConfig = serde_json::from_value(vehicle_json).map_err(|e| {
-                TraversalModelError::BuildError(format!(
-                    "failure reading vehicle configuration for '{}': {e}",
-                    file_path
-                ))
-            })?;
-
-            let mass_estimate = Mass::new::<uom::si::mass::pound>(config.mass_estimate_lbs);
-            let energy_unit = config.energy_rate_unit.associated_energy_unit();
-            let include_trip_energy = config.include_trip_energy.unwrap_or(true);
-
-            let metadata = match vehicle_type.as_str() {
-                "bev" => {
-                    let cap_val = config.battery_capacity.ok_or_else(|| {
-                        TraversalModelError::BuildError(format!(
-                            "missing 'battery_capacity' in BEV config '{}'",
-                            file_path
-                        ))
-                    })?;
-                    let cap_unit = config.battery_capacity_unit.ok_or_else(|| {
-                        TraversalModelError::BuildError(format!(
-                            "missing 'battery_capacity_unit' in BEV config '{}'",
-                            file_path
-                        ))
-                    })?;
-                    let battery_capacity = cap_unit.to_uom(cap_val);
-                    let starting_soc =
-                        energy_model_ops::soc_from_energy(battery_capacity, battery_capacity)
-                            .map_err(|e| {
-                                TraversalModelError::BuildError(format!(
-                                    "Error building Transit Stop Penalty model due to {e}"
-                                ))
-                            })?;
-                    VehicleStopMetadata::Bev {
-                        mass_estimate,
-                        energy_unit,
-                        battery_capacity,
-                        starting_soc,
-                        include_trip_energy,
-                    }
-                }
-                "ice" => VehicleStopMetadata::Ice {
-                    mass_estimate,
-                    energy_unit,
-                    include_trip_energy,
-                },
-                _ => {
-                    return Err(TraversalModelError::BuildError(format!(
-                        "unknown vehicle model type in '{}': {}",
-                        file_path, vehicle_type
-                    )));
-                }
-            };
-
-            vehicle_library.insert(config.name, metadata);
-        }
-
-        let service = TransitStopPenaltyService::new(vehicle_library, stop_edge_mapping);
-        Ok(Arc::new(service))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use routee_compass_core::model::{
         label::Label,
         traversal::default::combined::combined_ops::topological_dependency_sort,
-        unit::{EnergyUnit, RatioUnit, SpeedUnit},
+        unit::{EnergyUnit, SpeedUnit},
     };
-    use uom::si::f64::{Length, Velocity};
+    use std::{collections::HashMap, sync::Arc};
+    use uom::si::f64::{Length, Mass, Ratio, Velocity};
 
     fn mock_trajectory(edge_id: usize) -> (Vertex, Edge, Vertex) {
         let src = Vertex::new(0, 0.0, 0.0);
@@ -897,7 +620,7 @@ mod tests {
                         StateVariableConfig::Ratio {
                             initial: Ratio::new::<uom::si::ratio::percent>(100.0),
                             accumulator: true,
-                            output_unit: Some(RatioUnit::Percent),
+                            output_unit: Some(RatioUnit::default()),
                         },
                     ),
                     (
