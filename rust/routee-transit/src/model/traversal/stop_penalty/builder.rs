@@ -1,13 +1,11 @@
-use super::config::{TransitVehicleType, VehicleStopConfig, VehicleStopMetadata};
+use super::config::{VehicleStopConfig, VehicleStopMetadata};
 use super::gtfs_stops::load_stop_edge_mapping;
 use super::service::TransitStopPenaltyService;
 use routee_compass_core::{
     config::ConfigJsonExtensions,
     model::traversal::{TraversalModelBuilder, TraversalModelError, TraversalModelService},
 };
-use routee_compass_powertrain::model::energy_model_ops;
 use std::{collections::HashMap, path::Path, sync::Arc};
-use uom::si::f64::Mass;
 
 /// Builder that reads vehicle config files (for mass estimates) and the GTFS
 /// stop-edge mapping file to construct a [`TransitStopPenaltyService`].
@@ -82,46 +80,7 @@ impl TraversalModelBuilder for TransitStopPenaltyBuilder {
                 ))
             })?;
 
-            let mass_estimate = Mass::new::<uom::si::mass::pound>(config.mass_estimate_lbs);
-            let energy_unit = config.energy_rate_unit.associated_energy_unit();
-            let include_trip_energy = config.include_trip_energy.unwrap_or(true);
-
-            let metadata = match config.vehicle_type {
-                TransitVehicleType::Bev => {
-                    let cap_val = config.battery_capacity.ok_or_else(|| {
-                        TraversalModelError::BuildError(format!(
-                            "missing 'battery_capacity' in BEV config '{}'",
-                            file_path
-                        ))
-                    })?;
-                    let cap_unit = config.battery_capacity_unit.ok_or_else(|| {
-                        TraversalModelError::BuildError(format!(
-                            "missing 'battery_capacity_unit' in BEV config '{}'",
-                            file_path
-                        ))
-                    })?;
-                    let battery_capacity = cap_unit.to_uom(cap_val);
-                    let starting_soc =
-                        energy_model_ops::soc_from_energy(battery_capacity, battery_capacity)
-                            .map_err(|e| {
-                                TraversalModelError::BuildError(format!(
-                                    "Error building Transit Stop Penalty model due to {e}"
-                                ))
-                            })?;
-                    VehicleStopMetadata::Bev {
-                        mass_estimate,
-                        energy_unit,
-                        battery_capacity,
-                        starting_soc,
-                        include_trip_energy,
-                    }
-                }
-                TransitVehicleType::Ice => VehicleStopMetadata::Ice {
-                    mass_estimate,
-                    energy_unit,
-                    include_trip_energy,
-                },
-            };
+            let metadata = VehicleStopMetadata::new(&config)?;
 
             vehicle_library.insert(config.name, metadata);
         }

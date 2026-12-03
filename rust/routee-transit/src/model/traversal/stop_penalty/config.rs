@@ -1,4 +1,8 @@
-use routee_compass_core::model::unit::{EnergyRateUnit, EnergyUnit};
+use routee_compass_core::model::{
+    traversal::TraversalModelError,
+    unit::{EnergyRateUnit, EnergyUnit},
+};
+use routee_compass_powertrain::model::energy_model_ops;
 use serde::{Deserialize, Serialize};
 use uom::si::f64::{Energy, Mass, Ratio};
 
@@ -25,6 +29,52 @@ pub enum VehicleStopMetadata {
         energy_unit: EnergyUnit,
         include_trip_energy: bool,
     },
+}
+
+impl VehicleStopMetadata {
+    pub fn new(config: &VehicleStopConfig) -> Result<Self, TraversalModelError> {
+        let mass_estimate = Mass::new::<uom::si::mass::pound>(config.mass_estimate_lbs);
+        let energy_unit = config.energy_rate_unit.associated_energy_unit();
+        let include_trip_energy = config.include_trip_energy.unwrap_or(true);
+
+        match config.vehicle_type {
+            TransitVehicleType::Bev => {
+                let cap_val = config.battery_capacity.ok_or_else(|| {
+                    TraversalModelError::BuildError(format!(
+                        "missing 'battery_capacity' in BEV config '{}'",
+                        config.name
+                    ))
+                })?;
+                let cap_unit = config.battery_capacity_unit.ok_or_else(|| {
+                    TraversalModelError::BuildError(format!(
+                        "missing 'battery_capacity_unit' in BEV config '{}'",
+                        config.name
+                    ))
+                })?;
+                let battery_capacity = cap_unit.to_uom(cap_val);
+                let starting_soc =
+                    energy_model_ops::soc_from_energy(battery_capacity, battery_capacity).map_err(
+                        |e| {
+                            TraversalModelError::BuildError(format!(
+                                "Error building Transit Stop Penalty model due to {e}"
+                            ))
+                        },
+                    )?;
+                Ok(VehicleStopMetadata::Bev {
+                    mass_estimate,
+                    energy_unit,
+                    battery_capacity,
+                    starting_soc,
+                    include_trip_energy,
+                })
+            }
+            TransitVehicleType::Ice => Ok(VehicleStopMetadata::Ice {
+                mass_estimate,
+                energy_unit,
+                include_trip_energy,
+            }),
+        }
+    }
 }
 
 /// Minimal config extracted from each vehicle JSON file to obtain its name,
@@ -85,5 +135,14 @@ mod tests {
         assert_eq!(ice_cfg.vehicle_type, TransitVehicleType::Ice);
         assert_eq!(ice_cfg.energy_rate_unit, EnergyRateUnit::GDPM);
         assert!(ice_cfg.battery_capacity.is_none());
+
+        assert!(matches!(
+            VehicleStopMetadata::new(&bev_cfg).unwrap(),
+            VehicleStopMetadata::Bev { .. }
+        ));
+        assert!(matches!(
+            VehicleStopMetadata::new(&ice_cfg).unwrap(),
+            VehicleStopMetadata::Ice { .. }
+        ));
     }
 }
