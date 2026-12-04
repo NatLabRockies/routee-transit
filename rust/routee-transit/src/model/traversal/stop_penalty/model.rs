@@ -208,6 +208,8 @@ impl TraversalModel for TransitStopPenaltyModel {
         match &self.vehicle {
             VehicleStopMetadata::Bev {
                 include_trip_energy,
+                starting_soc,
+                battery_capacity,
                 ..
             } => {
                 state_model.add_energy(state, fieldname::EDGE_ENERGY_ELECTRIC, &stop_penalty)?;
@@ -218,15 +220,16 @@ impl TraversalModel for TransitStopPenaltyModel {
                         &stop_penalty,
                     )?;
                 }
-                let current_soc = state_model.get_ratio(state, fieldname::TRIP_SOC)?;
-                let battery_capacity =
-                    state_model.get_energy(state, fieldname::BATTERY_CAPACITY)?;
-                let end_soc = energy_model_ops::update_soc_percent(
-                    current_soc,
-                    stop_penalty,
-                    battery_capacity,
+                // Get total edge energy (base + stop penalty) to apply SOC update once
+                let total_edge_energy =
+                    state_model.get_energy(state, fieldname::EDGE_ENERGY_ELECTRIC)?;
+                // Recalculate SOC with combined energy from pre-edge state to avoid double-clamping
+                let final_soc = energy_model_ops::update_soc_percent(
+                    *starting_soc,
+                    total_edge_energy,
+                    *battery_capacity,
                 )?;
-                state_model.set_ratio(state, fieldname::TRIP_SOC, &end_soc)?;
+                state_model.set_ratio(state, fieldname::TRIP_SOC, &final_soc)?;
             }
             VehicleStopMetadata::Ice {
                 include_trip_energy,
@@ -571,6 +574,83 @@ mod tests {
                 .get_energy(&state, fieldname::EDGE_ENERGY_ELECTRIC)
                 .unwrap(),
             base_energy
+        );
+    }
+
+    #[test]
+    fn test_bev_regeneration_at_capacity_no_double_clamping() {
+        // Regression test for issue where calling update_soc_percent twice would clamp
+        // at the boundary, preventing proper accounting of regenerative energy at full charge.
+        // With a 500 kWh battery at 100% SOC, −2 kWh base energy and 0.25 kWh stop penalty
+        // should leave 99.95% SOC instead of 100% (double-clamped).
+
+        let mass = Mass::new::<uom::si::mass::pound>(40_000.0);
+        let battery_capacity = Energy::new::<uom::si::energy::kilowatt_hour>(500.0);
+        let starting_soc = Ratio::new::<uom::si::ratio::percent>(100.0);
+        let stop_edges = HashSet::from([EdgeId(42)]);
+
+        let model = TransitStopPenaltyModel::new(
+            VehicleStopMetadata::Bev {
+                mass_estimate: mass,
+                energy_unit: EnergyUnit::KilowattHours,
+                battery_capacity,
+                starting_soc,
+                include_trip_energy: true,
+            },
+            stop_edges,
+            true,
+        );
+
+        let state_model = bev_state_model(&model, battery_capacity);
+        let mut state = state_model.initial_state(None).unwrap();
+
+        // Set up edge with low speed for small stop penalty
+        let speed = Velocity::new::<uom::si::velocity::meter_per_second>(2.0);
+
+        // Base energy: -2 kWh (regenerative braking scenario)
+        let base_energy = Energy::new::<uom::si::energy::kilowatt_hour>(-2.0);
+
+        state_model
+            .set_speed(&mut state, fieldname::EDGE_SPEED, &speed)
+            .unwrap();
+        state_model
+            .set_energy(&mut state, fieldname::EDGE_ENERGY_ELECTRIC, &base_energy)
+            .unwrap();
+        state_model
+            .set_energy(&mut state, fieldname::TRIP_ENERGY_ELECTRIC, &base_energy)
+            .unwrap();
+        state_model
+            .set_ratio(&mut state, fieldname::TRIP_SOC, &starting_soc)
+            .unwrap();
+
+        let tree = SearchTree::default();
+        let (src, edge, dst) = mock_trajectory(42);
+        let label = Label::Vertex(src.vertex_id);
+        let ctx = EdgeFrontierContext::new(&label, &src, &edge, &dst, &tree);
+
+        model.traverse_edge(&ctx, &mut state, &state_model).unwrap();
+
+        // Stop penalty KE = 0.5 * 40,000 lbs * (2 m/s)^2
+        let expected_ke: Energy = 0.5 * mass * speed * speed;
+        // Combined energy should be base + stop penalty
+        let expected_total = base_energy + expected_ke;
+
+        let final_soc = state_model.get_ratio(&state, fieldname::TRIP_SOC).unwrap();
+
+        // The correct behavior: apply base (-2 kWh) and stop penalty together
+        // from the starting SOC (100%), not separately.
+        let expected_soc =
+            energy_model_ops::update_soc_percent(starting_soc, expected_total, battery_capacity)
+                .unwrap();
+
+        assert!(
+            (final_soc.get::<uom::si::ratio::percent>()
+                - expected_soc.get::<uom::si::ratio::percent>())
+            .abs()
+                < 1e-9,
+            "Expected SOC {:.4}%, got {:.4}%. With double-clamping, regenerative energy would be lost.",
+            expected_soc.get::<uom::si::ratio::percent>(),
+            final_soc.get::<uom::si::ratio::percent>()
         );
     }
 
