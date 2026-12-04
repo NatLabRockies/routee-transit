@@ -7,5 +7,9 @@ pub const BUILDER_REGISTRATION: BuilderRegistration = BuilderRegistration(|build
         "transit_stop_penalty".to_string(),
         Rc::new(TransitStopPenaltyBuilder {}),
     );
+    builders.add_traversal_model(
+        "transit_speed".to_string(),
+        Rc::new(TransitSpeedModelBuilder {}) as Rc<dyn TraversalModelBuilder>,
+    );
     Ok(())
 });
