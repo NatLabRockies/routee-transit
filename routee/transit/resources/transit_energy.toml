@@ -98,7 +98,14 @@ grade_unit = "decimal"
 grade_input_file = "edges-grade-enumerated.txt.gz"
 
 [[search.traversal.models]]
-type = "transit_energy"
+type = "energy"
+vehicle_input_files = [
+    "vehicles/Transit_Bus_Battery_Electric.json",
+    "vehicles/Transit_Bus_Diesel.json",
+]
+
+[[search.traversal.models]]
+type = "transit_stop_penalty"
 vehicle_input_files = [
     "vehicles/Transit_Bus_Battery_Electric.json",
     "vehicles/Transit_Bus_Diesel.json",

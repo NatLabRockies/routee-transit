@@ -8,6 +8,7 @@ from shapely.geometry import Point
 from routee.transit.gtfs_processing import (
     add_stop_flags_to_shape,
     build_corridor_polygon,
+    copy_transit_config,
     estimate_trip_timestamps,
     extend_trip_traces,
     upsample_shape,
@@ -186,6 +187,43 @@ class TestBuildCorridorPolygon(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             build_corridor_polygon(self._shapes(), extra_geoms=[empty])
+
+
+class TestCopyTransitConfig(unittest.TestCase):
+    def test_copy_transit_config_filters_both_energy_and_stop_penalty_models(
+        self,
+    ) -> None:
+        import tempfile
+        from pathlib import Path
+        from typing import Any
+
+        import tomlkit
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            params = MagicMock()
+            params.output_directory = Path(tmpdir)
+
+            copy_transit_config(params, vehicle_models=["Transit_Bus_Battery_Electric"])
+
+            output_path = Path(tmpdir) / "transit_energy.toml"
+            self.assertTrue(output_path.exists())
+            config: dict[str, Any] = tomlkit.loads(
+                output_path.read_text(encoding="utf-8")
+            ).unwrap()
+            models: list[dict[str, Any]] = config["search"]["traversal"]["models"]
+
+            energy_models = [m for m in models if m.get("type") == "energy"]
+            stop_models = [m for m in models if m.get("type") == "transit_stop_penalty"]
+            self.assertEqual(len(energy_models), 1)
+            self.assertEqual(len(stop_models), 1)
+            self.assertEqual(
+                list(energy_models[0]["vehicle_input_files"]),
+                ["vehicles/Transit_Bus_Battery_Electric.json"],
+            )
+            self.assertEqual(
+                list(stop_models[0]["vehicle_input_files"]),
+                ["vehicles/Transit_Bus_Battery_Electric.json"],
+            )
 
 
 if __name__ == "__main__":
