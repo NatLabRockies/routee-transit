@@ -775,12 +775,33 @@ class GTFSEnergyPredictor:
                     self._bbox = new_bbox
                     return
 
-        if not self.overwrite and self.app is not None:
+        # Skip rebuilding if an app is already loaded in memory and the cache is valid.
+        reuse_loaded_app = (
+            self.app is not None and not self.overwrite and not rebuild_cache
+        )
+        if reuse_loaded_app:
             return
 
-        if self.overwrite and cache_dir and cache_dir.exists():
-            logger.info(f"Clearing CompassApp cache at {cache_dir}")
-            shutil.rmtree(cache_dir)
+        # Delete the entire cache directory (shutil.rmtree) before rebuilding rather than
+        # letting Compass overwrite files in place. Inside nrel.routee.compass, dataset
+        # generation uses shutil.copy(), which calls chmod() on existing destination files;
+        # on shared multi-user HPC directories, chmod() raises PermissionError (EPERM) if
+        # the existing files are owned by a different user, whereas unlinking/recreating
+        # the directory only requires write permission on the parent directory.
+        clear_existing_cache = self.overwrite or rebuild_cache
+        if cache_dir is not None and clear_existing_cache:
+            if cache_dir.exists():
+                logger.info(f"Clearing CompassApp cache at {cache_dir}")
+                shutil.rmtree(cache_dir)
+            elif rebuild_cache:
+                logger.warning(
+                    f"Expected existing CompassApp cache at {cache_dir} for rebuild, "
+                    f"but directory no longer exists; proceeding with fresh build"
+                )
+            else:
+                logger.debug(
+                    f"overwrite=True requested, but no existing cache at {cache_dir} to clear"
+                )
 
         logger.info(
             f"Building CompassApp from corridor polygon "
@@ -812,7 +833,7 @@ class GTFSEnergyPredictor:
                 # (transit_energy, transit_speed, GTFS stop penalties, etc.)
                 # written by copy_transit_config/insert_transit_speed_config.
                 config_file="transit_energy.toml",
-                overwrite=self.overwrite or rebuild_cache,
+                overwrite=clear_existing_cache,
             ),
         )
         self._bbox = new_bbox

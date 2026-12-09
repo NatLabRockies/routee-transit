@@ -333,6 +333,8 @@ def test_new_dataset_constructs_only_one_app(tmp_path: Path, stale_cache: bool) 
         cache_dir = tmp_path / "compass_app"
         cache_dir.mkdir()
         (cache_dir / "transit_energy.toml").write_text("")
+        (cache_dir / "stale_artifact.txt").write_text("old")
+        predictor.app = MagicMock()
     with (
         patch(
             "routee.transit.predictor.build_corridor_polygon",
@@ -348,6 +350,8 @@ def test_new_dataset_constructs_only_one_app(tmp_path: Path, stale_cache: bool) 
     from_config.assert_not_called()
     assert from_graph.call_args.kwargs["overwrite"] == stale_cache
     assert predictor.app is from_graph.return_value
+    if stale_cache:
+        assert not (tmp_path / "compass_app" / "stale_artifact.txt").exists()
 
 
 def test_extension_routing_uses_same_speeds(trace_app: TransitCompassApp) -> None:
