@@ -137,9 +137,9 @@ def copy_custom_vehicle_models(
             continue
 
         config = json.loads(entry.read_text(encoding="utf-8"))
-        shutil.copy(str(entry), vehicles_out / entry.name)
+        shutil.copyfile(str(entry), vehicles_out / entry.name)
 
         bin_name = Path(config["model_input_file"]).name
         bin_src = src_dir.joinpath(bin_name)
-        shutil.copy(str(bin_src), vehicles_out / bin_name)
+        shutil.copyfile(str(bin_src), vehicles_out / bin_name)
         logger.info(f"Copied custom vehicle model '{model_name}' to {vehicles_out}")

@@ -36,7 +36,9 @@ dev = [
     "folium>=0.19",
     "python-dotenv>=1.2.1,<2",
     "maturin>=1.0,<2.0",
-    "scikit-learn>=1.7.2,<2",
+    # scikit-learn 1.10 removed PassiveAggressiveClassifier, which skl2onnx<=1.20
+    # imports unconditionally at import time.
+    "scikit-learn>=1.7.2,<1.10",
     "matplotlib",
     "seaborn",
     "skl2onnx>=1.18,<2",
@@ -89,10 +91,13 @@ cmake = ">=3.28,<4"
 uv = "*"
 patchelf = "*"
 # osmium-tool cuts per-dataset extracts from a national PBF and has no PyPI
-# distribution, so it has to come from conda. pyrosm is deliberately NOT here:
-# the conda build pulls pandas 3.x, which conflicts with this project's
-# pandas>=2.3.3,<3 pin. Install it from the local-osm extra instead.
+# distribution, so it has to come from conda. pyrosm is deliberately NOT in
+# conda dependencies: the conda build pulls pandas 3.x, which conflicts with
+# this project's pandas>=2.3.3,<3 pin. It is installed from PyPI below instead.
 osmium-tool = "*"
+
+[tool.pixi.feature.hpc.pypi-dependencies]
+pyrosm = ">=0.6,<1"
 
 [tool.pixi.feature.hpc.activation.env]
 ONNXRUNTIME_DIR = "$PIXI_PROJECT_ROOT/build/onnxruntime"

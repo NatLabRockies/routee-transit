@@ -246,8 +246,8 @@ def write_transit_speed_model(
 
     out_onnx = params.output_directory / "transit_speed_model.onnx"
     out_manifest = params.output_directory / "transit_speed_model_manifest.json"
-    shutil.copy(onnx_model_path, out_onnx)
-    shutil.copy(manifest_path, out_manifest)
+    shutil.copyfile(onnx_model_path, out_onnx)
+    shutil.copyfile(manifest_path, out_manifest)
 
     features = compute_transit_speed_features(params.edges, feed, manifest)
     logger.info("Precomputing 12 speed bins for %d road links", len(features))

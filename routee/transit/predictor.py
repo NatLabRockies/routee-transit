@@ -11,12 +11,13 @@ import filecmp
 import json
 import logging
 import multiprocessing as mp
+import shutil
+import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, cast
 
 if TYPE_CHECKING:
     from nrel.routee.compass.io.generate_dataset import HookParameters
-import shutil
 
 import geopandas as gpd
 import pandas as pd
@@ -133,6 +134,37 @@ def _speed_model_cache_is_valid(cache_dir: Path, speed_model_dir: Path) -> bool:
             for model in models
         )
     )
+
+
+def _clear_cache_dir(cache_dir: Path) -> None:
+    """Move a stale CompassApp cache aside via a parent-directory rename and clean it up.
+
+    Renaming within the same parent directory only requires write/execute permission on
+    ``cache_dir.parent``, unlike ``shutil.rmtree(cache_dir)`` which requires write/execute
+    permission on every directory inside ``cache_dir``. On shared multi-user HPC
+    directories where another user created ``cache_dir`` with ``0755`` subdirectories,
+    moving the directory aside first lets Compass rebuild cleanly at ``cache_dir`` even
+    when deleting the stale copy fails with ``PermissionError``.
+
+    TODO(NatLabRockies/routee-compass#610): Temporary workaround until
+    https://github.com/NatLabRockies/routee-compass/pull/610 (switching ``shutil.copy``
+    to ``shutil.copyfile`` in ``generate_dataset.py``) is included in a released
+    ``nrel.routee.compass`` version and bumped in ``pyproject.toml``. Once released,
+    remove this helper (and the ``shutil``/``uuid`` imports), remove the pre-rebuild
+    cache-clearing block in ``GTFSEnergyPredictor.load_compass_app`` so
+    ``TransitCompassApp.from_graph(..., overwrite=clear_existing_cache)`` overwrites
+    files in place, and remove the stale-cache rename/deletion tests in
+    ``tests/test_speed_model.py``.
+    """
+    stale_dir = cache_dir.with_name(f"{cache_dir.name}.stale.{uuid.uuid4().hex}")
+    cache_dir.rename(stale_dir)
+    try:
+        shutil.rmtree(stale_dir)
+    except PermissionError as exc:
+        logger.warning(
+            f"Moved stale CompassApp cache to {stale_dir} but could not delete it "
+            f"due to permissions ({exc}); remove it manually as the original owner"
+        )
 
 
 # Vehicle model configuration: maps model names to their CompassApp traversal summary fields.
@@ -775,12 +807,41 @@ class GTFSEnergyPredictor:
                     self._bbox = new_bbox
                     return
 
-        if not self.overwrite and self.app is not None:
+        # Skip rebuilding if an app is already loaded in memory and the cache is valid.
+        reuse_loaded_app = (
+            self.app is not None and not self.overwrite and not rebuild_cache
+        )
+        if reuse_loaded_app:
             return
 
-        if self.overwrite and cache_dir and cache_dir.exists():
-            logger.info(f"Clearing CompassApp cache at {cache_dir}")
-            shutil.rmtree(cache_dir)
+        # TODO(NatLabRockies/routee-compass#610): Workaround for nrel.routee.compass
+        # using shutil.copy() in generate_dataset.py, which calls chmod() on existing
+        # destination files and raises PermissionError (EPERM) on shared multi-user HPC
+        # directories if files are owned by another user. Moving the cache directory
+        # aside via a parent-directory rename avoids both that EPERM and PermissionError
+        # from shutil.rmtree() on 0755 subdirectories owned by another user.
+        #
+        # Once https://github.com/NatLabRockies/routee-compass/pull/610 is released and
+        # adopted in pyproject.toml (so Compass uses shutil.copyfile() instead), remove
+        # this `if cache_dir is not None and clear_existing_cache:` block and
+        # `_clear_cache_dir()`, keeping only `overwrite=clear_existing_cache` in
+        # `TransitCompassApp.from_graph(...)` below so Compass overwrites files in place
+        # (and drop the stale-cache rename/deletion assertions in
+        # tests/test_speed_model.py).
+        clear_existing_cache = self.overwrite or rebuild_cache
+        if cache_dir is not None and clear_existing_cache:
+            if cache_dir.exists():
+                logger.info(f"Clearing CompassApp cache at {cache_dir}")
+                _clear_cache_dir(cache_dir)
+            elif rebuild_cache:
+                logger.warning(
+                    f"Expected existing CompassApp cache at {cache_dir} for rebuild, "
+                    f"but directory no longer exists; proceeding with fresh build"
+                )
+            else:
+                logger.debug(
+                    f"overwrite=True requested, but no existing cache at {cache_dir} to clear"
+                )
 
         logger.info(
             f"Building CompassApp from corridor polygon "
@@ -812,7 +873,7 @@ class GTFSEnergyPredictor:
                 # (transit_energy, transit_speed, GTFS stop penalties, etc.)
                 # written by copy_transit_config/insert_transit_speed_config.
                 config_file="transit_energy.toml",
-                overwrite=self.overwrite or rebuild_cache,
+                overwrite=clear_existing_cache,
             ),
         )
         self._bbox = new_bbox
