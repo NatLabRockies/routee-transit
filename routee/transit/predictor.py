@@ -145,6 +145,16 @@ def _clear_cache_dir(cache_dir: Path) -> None:
     directories where another user created ``cache_dir`` with ``0755`` subdirectories,
     moving the directory aside first lets Compass rebuild cleanly at ``cache_dir`` even
     when deleting the stale copy fails with ``PermissionError``.
+
+    TODO(NatLabRockies/routee-compass#610): Temporary workaround until
+    https://github.com/NatLabRockies/routee-compass/pull/610 (switching ``shutil.copy``
+    to ``shutil.copyfile`` in ``generate_dataset.py``) is included in a released
+    ``nrel.routee.compass`` version and bumped in ``pyproject.toml``. Once released,
+    remove this helper (and the ``shutil``/``uuid`` imports), remove the pre-rebuild
+    cache-clearing block in ``GTFSEnergyPredictor.load_compass_app`` so
+    ``TransitCompassApp.from_graph(..., overwrite=clear_existing_cache)`` overwrites
+    files in place, and remove the stale-cache rename/deletion tests in
+    ``tests/test_speed_model.py``.
     """
     stale_dir = cache_dir.with_name(f"{cache_dir.name}.stale.{uuid.uuid4().hex}")
     cache_dir.rename(stale_dir)
@@ -804,14 +814,20 @@ class GTFSEnergyPredictor:
         if reuse_loaded_app:
             return
 
-        # Move the existing cache directory aside via a parent-directory rename and clean
-        # it up separately rather than letting Compass overwrite files in place. Inside
-        # nrel.routee.compass, dataset generation uses shutil.copy(), which calls chmod()
-        # on existing destination files and raises PermissionError (EPERM) on shared
-        # multi-user HPC directories if files are owned by another user. Calling
-        # shutil.rmtree(cache_dir) directly can also fail with PermissionError when
-        # subdirectories are 0755 and owned by another user, whereas renaming within
-        # cache_dir.parent only requires write/execute permission on the parent directory.
+        # TODO(NatLabRockies/routee-compass#610): Workaround for nrel.routee.compass
+        # using shutil.copy() in generate_dataset.py, which calls chmod() on existing
+        # destination files and raises PermissionError (EPERM) on shared multi-user HPC
+        # directories if files are owned by another user. Moving the cache directory
+        # aside via a parent-directory rename avoids both that EPERM and PermissionError
+        # from shutil.rmtree() on 0755 subdirectories owned by another user.
+        #
+        # Once https://github.com/NatLabRockies/routee-compass/pull/610 is released and
+        # adopted in pyproject.toml (so Compass uses shutil.copyfile() instead), remove
+        # this `if cache_dir is not None and clear_existing_cache:` block and
+        # `_clear_cache_dir()`, keeping only `overwrite=clear_existing_cache` in
+        # `TransitCompassApp.from_graph(...)` below so Compass overwrites files in place
+        # (and drop the stale-cache rename/deletion assertions in
+        # tests/test_speed_model.py).
         clear_existing_cache = self.overwrite or rebuild_cache
         if cache_dir is not None and clear_existing_cache:
             if cache_dir.exists():
