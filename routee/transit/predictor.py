@@ -11,12 +11,13 @@ import filecmp
 import json
 import logging
 import multiprocessing as mp
+import shutil
+import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, cast
 
 if TYPE_CHECKING:
     from nrel.routee.compass.io.generate_dataset import HookParameters
-import shutil
 
 import geopandas as gpd
 import pandas as pd
@@ -133,6 +134,27 @@ def _speed_model_cache_is_valid(cache_dir: Path, speed_model_dir: Path) -> bool:
             for model in models
         )
     )
+
+
+def _clear_cache_dir(cache_dir: Path) -> None:
+    """Move a stale CompassApp cache aside via a parent-directory rename and clean it up.
+
+    Renaming within the same parent directory only requires write/execute permission on
+    ``cache_dir.parent``, unlike ``shutil.rmtree(cache_dir)`` which requires write/execute
+    permission on every directory inside ``cache_dir``. On shared multi-user HPC
+    directories where another user created ``cache_dir`` with ``0755`` subdirectories,
+    moving the directory aside first lets Compass rebuild cleanly at ``cache_dir`` even
+    when deleting the stale copy fails with ``PermissionError``.
+    """
+    stale_dir = cache_dir.with_name(f"{cache_dir.name}.stale.{uuid.uuid4().hex}")
+    cache_dir.rename(stale_dir)
+    try:
+        shutil.rmtree(stale_dir)
+    except PermissionError as exc:
+        logger.warning(
+            f"Moved stale CompassApp cache to {stale_dir} but could not delete it "
+            f"due to permissions ({exc}); remove it manually as the original owner"
+        )
 
 
 # Vehicle model configuration: maps model names to their CompassApp traversal summary fields.
@@ -782,17 +804,19 @@ class GTFSEnergyPredictor:
         if reuse_loaded_app:
             return
 
-        # Delete the entire cache directory (shutil.rmtree) before rebuilding rather than
-        # letting Compass overwrite files in place. Inside nrel.routee.compass, dataset
-        # generation uses shutil.copy(), which calls chmod() on existing destination files;
-        # on shared multi-user HPC directories, chmod() raises PermissionError (EPERM) if
-        # the existing files are owned by a different user, whereas unlinking/recreating
-        # the directory only requires write permission on the parent directory.
+        # Move the existing cache directory aside via a parent-directory rename and clean
+        # it up separately rather than letting Compass overwrite files in place. Inside
+        # nrel.routee.compass, dataset generation uses shutil.copy(), which calls chmod()
+        # on existing destination files and raises PermissionError (EPERM) on shared
+        # multi-user HPC directories if files are owned by another user. Calling
+        # shutil.rmtree(cache_dir) directly can also fail with PermissionError when
+        # subdirectories are 0755 and owned by another user, whereas renaming within
+        # cache_dir.parent only requires write/execute permission on the parent directory.
         clear_existing_cache = self.overwrite or rebuild_cache
         if cache_dir is not None and clear_existing_cache:
             if cache_dir.exists():
                 logger.info(f"Clearing CompassApp cache at {cache_dir}")
-                shutil.rmtree(cache_dir)
+                _clear_cache_dir(cache_dir)
             elif rebuild_cache:
                 logger.warning(
                     f"Expected existing CompassApp cache at {cache_dir} for rebuild, "
