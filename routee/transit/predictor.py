@@ -44,6 +44,7 @@ from routee.transit.depot_deadhead import (
 from routee.transit.gtfs_processing import (
     build_corridor_polygon,
     extend_trip_traces,
+    load_gtfs_feed,
     timedelta_to_gtfs_time,
     upsample_shape,
     write_gtfs_stops,
@@ -571,7 +572,7 @@ class GTFSEnergyPredictor:
             if "route_color" in header:
                 req_cols["routes"] = ["route_color"]
 
-        self.feed = Feed.from_dir(self.gtfs_path, columns=req_cols)
+        self.feed = load_gtfs_feed(self.gtfs_path, columns=req_cols)
 
         agencies = self.feed.agency.agency_name.unique().tolist()
         logger.info(

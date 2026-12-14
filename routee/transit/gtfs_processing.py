@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -6,7 +7,9 @@ if TYPE_CHECKING:
 import datetime
 import logging
 import multiprocessing as mp
+import tempfile
 from functools import partial
+from pathlib import Path
 
 import geopandas as gpd
 import pandas as pd
@@ -22,6 +25,60 @@ logger = logging.getLogger("gtfs_processing")
 KM_TO_METERS = 1000
 FT_TO_METERS = 0.3048
 FT_TO_MILES = 0.000189394
+
+
+def load_gtfs_feed(
+    gtfs_dir: str | Path, columns: Mapping[str, list[str]] | None = None
+) -> Feed:
+    """Load a GTFS feed, tolerating a ``trips.txt`` with no ``block_id`` column.
+
+    ``block_id`` is optional per the GTFS spec, but ``gtfsblocks.Feed`` always
+    requires it and raises ``ValueError`` otherwise. Downstream code
+    (:func:`routee.transit.results.usable_block_ids`) already treats a
+    missing/blank ``block_id`` as "no usable block", so when the whole column
+    is absent we add an empty one instead of failing to load the feed.
+
+    Parameters
+    ----------
+    gtfs_dir : str or Path
+        Directory containing the GTFS text files.
+    columns : Mapping, optional
+        Extra columns to request, forwarded to ``Feed.from_dir``/``Feed``.
+
+    Returns
+    -------
+    Feed
+        Loaded GTFS feed, with all trips treated as unblocked if the feed had
+        no ``block_id`` column.
+    """
+    gtfs_dir = Path(gtfs_dir)
+    trips_file = gtfs_dir / "trips.txt"
+    header = pd.read_csv(trips_file, nrows=0).columns
+    if "block_id" in header:
+        return Feed.from_dir(gtfs_dir, columns=columns)
+
+    logger.warning(
+        "trips.txt in %s has no block_id column; treating all trips as "
+        "unblocked (no block-level grouping/deadhead).",
+        gtfs_dir,
+    )
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        patched_trips_file = Path(tmp_dir) / "trips.txt"
+        trips = pd.read_csv(trips_file, dtype=str)
+        trips["block_id"] = pd.NA
+        trips.to_csv(patched_trips_file, index=False)
+
+        return Feed(
+            agency_file=gtfs_dir / "agency.txt",
+            calendar_file=gtfs_dir / "calendar.txt",
+            calendar_dates_file=gtfs_dir / "calendar_dates.txt",
+            trips_file=patched_trips_file,
+            shapes_file=gtfs_dir / "shapes.txt",
+            routes_file=gtfs_dir / "routes.txt",
+            stops_file=gtfs_dir / "stops.txt",
+            stop_times_file=gtfs_dir / "stop_times.txt",
+            columns=columns,
+        )
 
 
 def build_corridor_polygon(
