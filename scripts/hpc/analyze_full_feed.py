@@ -18,6 +18,7 @@ import pandas as pd
 
 from routee.transit import GTFSEnergyPredictor
 from routee.transit.speed_model import DEFAULT_SPEED_MODEL_DIR
+from routee.transit.vehicle_specs import save_vehicle_specs_csv
 
 VEHICLE_MODELS = [
     "Transit_Bus_Electric_40ft_300kWh",
@@ -81,6 +82,9 @@ def main() -> int:
     input_dir = args.db_root / dataset_id / "gtfs"
     output_dir = args.db_root / dataset_id / "results"
     output_dir.mkdir(parents=True, exist_ok=True)
+    # Shared across every dataset under this db_root, so write it once here
+    # rather than duplicating it into each dataset's results/ directory.
+    save_vehicle_specs_csv(VEHICLE_MODELS, args.db_root / "vehicles.csv")
     started_at = datetime.now(timezone.utc).isoformat()
     start_time = time.time()
 
@@ -197,6 +201,7 @@ def main() -> int:
             save_link_level=False,
             save_route_shapes=True,
             save_block_level=True,
+            save_vehicle_specs=False,
         )
         averaged = average_across_dates(predictions)
         averaged.to_csv(output_dir / "trip_energy_predictions.csv", index=False)

@@ -137,7 +137,15 @@ def copy_custom_vehicle_models(
             continue
 
         config = json.loads(entry.read_text(encoding="utf-8"))
-        shutil.copy(str(entry), vehicles_out / entry.name)
+
+        # RouteE-Compass's vehicle config deserializers reject unknown fields,
+        # so metadata-only keys we add for our own vehicles.csv export (built
+        # separately by vehicle_specs.py from the original bundled file, not
+        # this copy) must be dropped here rather than copied verbatim.
+        compass_config = {k: v for k, v in config.items() if k != "fuel_type"}
+        (vehicles_out / entry.name).write_text(
+            json.dumps(compass_config, indent=2), encoding="utf-8"
+        )
 
         bin_name = Path(config["model_input_file"]).name
         bin_src = src_dir.joinpath(bin_name)

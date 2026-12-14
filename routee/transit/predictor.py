@@ -71,19 +71,17 @@ from routee.transit.speed_model import (
 )
 from routee.transit.thermal_energy import add_HVAC_energy
 from routee.transit.tods_export import write_tods_deadhead
-from routee.transit.vehicle_specs import load_vehicle_specs, vehicle_specs_table
+from routee.transit.vehicle_specs import (
+    GGE_PER_GALLON_DIESEL,
+    KWH_PER_GALLON_DIESEL,
+    KWH_PER_GGE,
+    load_vehicle_specs,
+    save_vehicle_specs_csv,
+)
 
 logger = logging.getLogger(__name__)
 
 MI_PER_KM = 0.6213712
-
-# EPA/DOE gasoline gallon equivalent (GGE) conversion factors
-# Source: DOE Alternative Fuels Data Center (AFDC) fuel properties
-KWH_PER_GGE = 33.7  # 1 GGE = 33.7 kWh (EPA standard)
-GGE_PER_GALLON_DIESEL = 1.136  # 1 gallon diesel = 1.136 GGE (DOE AFDC)
-# Derived so all energy<->fuel conversions stay mutually consistent:
-# 1 gallon diesel = 1.136 GGE = 1.136 * 33.7 kWh ≈ 38.28 kWh.
-KWH_PER_GALLON_DIESEL = GGE_PER_GALLON_DIESEL * KWH_PER_GGE
 MILES_PER_GALLON_TO_KWH = KWH_PER_GGE  # backward-compatible alias
 
 
@@ -2115,7 +2113,10 @@ class GTFSEnergyPredictor:
             save_route_shapes: Whether to export per-route energy summaries on
                 each route's most common shape as ``routes.geojson``.
             save_vehicle_specs: Whether to export the vehicle capacity summary
-                that block feasibility flags are derived from.
+                that block feasibility flags are derived from. Batch pipelines
+                that call this once per dataset under a shared root directory
+                should pass False here and write one shared ``vehicles.csv`` at
+                that root instead, via :func:`routee.transit.vehicle_specs.save_vehicle_specs_csv`.
 
         Raises:
             RuntimeError: If no predictions have been generated yet
@@ -2180,11 +2181,10 @@ class GTFSEnergyPredictor:
             logger.info(f"Saved {len(routes_gdf)} route shapes to {routes_path}")
 
         if save_vehicle_specs:
-            specs_df = vehicle_specs_table(
-                load_vehicle_specs(self.vehicle_models or list(VEHICLE_MODELS.keys()))
+            specs_path = save_vehicle_specs_csv(
+                self.vehicle_models or list(VEHICLE_MODELS.keys()),
+                output_path / "vehicles.csv",
             )
-            specs_path = output_path / "vehicles.csv"
-            specs_df.to_csv(specs_path, index=False)
             logger.info(f"Saved vehicle specifications to {specs_path}")
 
         # Save RouteE inputs
