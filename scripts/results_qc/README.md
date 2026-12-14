@@ -18,6 +18,13 @@ uv run --project scripts/results_qc python scripts/results_qc/qc_national_result
 On Kestrel you can use the `hpc` env instead, which already has these packages:
 `pixi run -e hpc python scripts/results_qc/qc_national_results.py <db_root>`.
 
+On a shared login node, submit it as a batch job instead of running directly
+(concurrent runs have been observed to stall from I/O contention):
+```bash
+sbatch --export="ALL,DB_ROOT=/path/to/routee-transit-db,OUT_DIR=reports/qc_national" \
+    scripts/results_qc/sbatch_qc_national_results.sh
+```
+
 To go faster on a large database:
 
 - `--max_datasets 50` analyzes a random sample of 50 datasets (`--seed` picks a
@@ -48,6 +55,13 @@ validate a code change by rerunning the same GTFS inputs into a new root):
 ```bash
 uv run --project scripts/results_qc python scripts/results_qc/compare_db_runs.py \
     /path/to/old-db-root /path/to/new-db-root --out reports/compare_run
+```
+
+On Kestrel, submit it as a batch job instead of running directly on the login
+node (same rationale as `sbatch_qc_national_results.sh` above):
+```bash
+sbatch --export="ALL,OLD_DB_ROOT=/path/to/old-db-root,NEW_DB_ROOT=/path/to/new-db-root,OUT_DIR=reports/compare_run" \
+    scripts/results_qc/sbatch_compare_db_runs.sh
 ```
 
 | file | contents |

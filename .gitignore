@@ -3,6 +3,9 @@ TMY/
 
 *.local*
 
+# SLURM job output logs dumped at repo root by sbatch
+/*.out
+
 .DS_Store
 *.pyc
 *.*.pyc
