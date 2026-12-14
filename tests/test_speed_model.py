@@ -1,4 +1,6 @@
 import json
+import logging
+import os
 from pathlib import Path
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
@@ -333,6 +335,8 @@ def test_new_dataset_constructs_only_one_app(tmp_path: Path, stale_cache: bool) 
         cache_dir = tmp_path / "compass_app"
         cache_dir.mkdir()
         (cache_dir / "transit_energy.toml").write_text("")
+        (cache_dir / "stale_artifact.txt").write_text("old")
+        predictor.app = MagicMock()
     with (
         patch(
             "routee.transit.predictor.build_corridor_polygon",
@@ -348,6 +352,76 @@ def test_new_dataset_constructs_only_one_app(tmp_path: Path, stale_cache: bool) 
     from_config.assert_not_called()
     assert from_graph.call_args.kwargs["overwrite"] == stale_cache
     assert predictor.app is from_graph.return_value
+    if stale_cache:
+        assert not (tmp_path / "compass_app" / "stale_artifact.txt").exists()
+        assert list(tmp_path.glob("compass_app.stale.*")) == []
+
+
+def test_rebuild_moves_stale_cache_aside_when_rmtree_lacks_permission(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    from shapely.geometry import box
+
+    predictor = GTFSEnergyPredictor(
+        "/tmp/fake_gtfs", output_dir=tmp_path, overwrite=False
+    )
+    predictor.feed = MagicMock()
+    predictor.shapes = pd.DataFrame({"shape_id": ["s"]})
+
+    cache_dir = tmp_path / "compass_app"
+    vehicles_dir = cache_dir / "vehicles"
+    vehicles_dir.mkdir(parents=True)
+    (cache_dir / "transit_energy.toml").write_text("")
+    (vehicles_dir / "model.bin").write_text("old")
+
+    use_real_permissions = os.name == "posix" and os.geteuid() != 0
+    if use_real_permissions:
+        # Leave cache_dir writable so rename() works on BSD/macOS as well as Linux,
+        # while making a nested subdirectory non-writable so shutil.rmtree() fails
+        # with PermissionError.
+        vehicles_dir.chmod(0o555)
+
+    try:
+        with (
+            caplog.at_level(logging.WARNING, logger="routee.transit.predictor"),
+            patch(
+                "routee.transit.predictor.build_corridor_polygon",
+                return_value=box(0, 0, 1, 1),
+            ),
+            patch("routee.transit.predictor.local_pbf_dir", return_value=None),
+            patch("routee.transit.predictor.graph_from_polygon_with_retry"),
+            patch.object(TransitCompassApp, "from_graph") as from_graph,
+            patch.object(TransitCompassApp, "from_config_file") as from_config,
+        ):
+            if use_real_permissions:
+                predictor.load_compass_app()
+            else:
+                with patch(
+                    "routee.transit.predictor.shutil.rmtree",
+                    side_effect=PermissionError("read-only subdir"),
+                ):
+                    predictor.load_compass_app()
+
+        from_graph.assert_called_once()
+        from_config.assert_not_called()
+        assert from_graph.call_args.kwargs["overwrite"] is True
+        assert not cache_dir.exists()
+
+        stale_dirs = list(tmp_path.glob("compass_app.stale.*"))
+        assert len(stale_dirs) == 1
+        assert (stale_dirs[0] / "vehicles" / "model.bin").is_file()
+        assert any(
+            str(stale_dirs[0]) in record.message
+            and "could not delete it due to permissions" in record.message
+            for record in caplog.records
+        )
+    finally:
+        for directory in [cache_dir, *tmp_path.glob("compass_app.stale.*")]:
+            if directory.exists():
+                directory.chmod(0o755)
+                nested = directory / "vehicles"
+                if nested.exists():
+                    nested.chmod(0o755)
 
 
 def test_extension_routing_uses_same_speeds(trace_app: TransitCompassApp) -> None:

@@ -246,8 +246,6 @@ def write_transit_speed_model(
 
     out_onnx = params.output_directory / "transit_speed_model.onnx"
     out_manifest = params.output_directory / "transit_speed_model_manifest.json"
-    # copyfile (not copy): copy() chmods the destination, which fails with
-    # EPERM if a prior run by a different user already owns that file.
     shutil.copyfile(onnx_model_path, out_onnx)
     shutil.copyfile(manifest_path, out_manifest)
 
