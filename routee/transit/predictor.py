@@ -165,6 +165,44 @@ VEHICLE_MODELS: dict[str, dict[str, str | float]] = {
         "unit": "kWh",
         "gge_per_unit": 1.0 / KWH_PER_GGE,
     },
+    # --- Superseded by gradeit02-trained replacements below. Commented out
+    # (not deleted) so the old generic bundled models can be restored by
+    # uncommenting these and commenting out/removing the gradeit02 block.
+    # "Transit_Bus_Diesel_40ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "gallons_diesel",
+    #     "gge_per_unit": GGE_PER_GALLON_DIESEL,
+    #     "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    # },
+    # "Transit_Bus_Diesel_60ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "gallons_diesel",
+    #     "gge_per_unit": GGE_PER_GALLON_DIESEL,
+    #     "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    # },
+    # "Transit_Bus_CNG_40ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "kWh",
+    #     "gge_per_unit": 1.0 / KWH_PER_GGE,
+    # },
+    # "Transit_Bus_CNG_60ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "kWh",
+    #     "gge_per_unit": 1.0 / KWH_PER_GGE,
+    # },
+    # "Transit_Bus_Hybrid_40ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "gallons_diesel",
+    #     "gge_per_unit": GGE_PER_GALLON_DIESEL,
+    #     "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    # },
+    # "Transit_Bus_Hybrid_60ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "gallons_diesel",
+    #     "gge_per_unit": GGE_PER_GALLON_DIESEL,
+    #     "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    # },
+    # --- gradeit02-trained replacements (routee/transit/resources/vehicle_models_gradeit02) ---
     "Transit_Bus_Diesel_40ft": {
         "energy_field": "trip_energy_liquid",
         "unit": "gallons_diesel",
@@ -179,25 +217,68 @@ VEHICLE_MODELS: dict[str, dict[str, str | float]] = {
     },
     "Transit_Bus_CNG_40ft": {
         "energy_field": "trip_energy_liquid",
-        "unit": "kWh",
-        "gge_per_unit": 1.0 / KWH_PER_GGE,
+        "unit": "gallons_gasoline",
+        "gge_per_unit": 1.0,
+        "kwh_per_output_unit": KWH_PER_GGE,
     },
     "Transit_Bus_CNG_60ft": {
         "energy_field": "trip_energy_liquid",
+        "unit": "gallons_gasoline",
+        "gge_per_unit": 1.0,
+        "kwh_per_output_unit": KWH_PER_GGE,
+    },
+    "Transit_Bus_Diesel_Hybrid_40ft": {
+        "energy_field": "trip_energy_liquid",
+        "unit": "gallons_diesel",
+        "gge_per_unit": GGE_PER_GALLON_DIESEL,
+        "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    },
+    "Transit_Bus_Diesel_Hybrid_60ft": {
+        "energy_field": "trip_energy_liquid",
+        "unit": "gallons_diesel",
+        "gge_per_unit": GGE_PER_GALLON_DIESEL,
+        "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    },
+    "Transit_Bus_Electric_40ft_440kWh": {
+        "energy_field": "trip_energy_electric",
         "unit": "kWh",
         "gge_per_unit": 1.0 / KWH_PER_GGE,
     },
-    "Transit_Bus_Hybrid_40ft": {
+    "Transit_Bus_Electric_40ft_550kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
+    },
+    "Transit_Bus_Electric_40ft_660kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
+    },
+    "Transit_Bus_Electric_60ft_660kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
+    },
+    "Transit_Bus_Electric_60ft_770kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
+    },
+    "Transit_Bus_Electric_60ft_880kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
+    },
+    "Coach_Bus_Diesel_45ft": {
         "energy_field": "trip_energy_liquid",
         "unit": "gallons_diesel",
         "gge_per_unit": GGE_PER_GALLON_DIESEL,
         "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
     },
-    "Transit_Bus_Hybrid_60ft": {
-        "energy_field": "trip_energy_liquid",
-        "unit": "gallons_diesel",
-        "gge_per_unit": GGE_PER_GALLON_DIESEL,
-        "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    "Coach_Bus_Electric_45ft_389kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
     },
 }
 

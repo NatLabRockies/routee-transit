@@ -22,13 +22,21 @@ from routee.transit.vehicle_specs import save_vehicle_specs_csv
 
 VEHICLE_MODELS = [
     "Transit_Bus_Electric_40ft_300kWh",
+    "Transit_Bus_Electric_40ft_440kWh",
+    "Transit_Bus_Electric_40ft_550kWh",
+    "Transit_Bus_Electric_40ft_660kWh",
     "Transit_Bus_Electric_60ft_600kWh",
+    "Transit_Bus_Electric_60ft_660kWh",
+    "Transit_Bus_Electric_60ft_770kWh",
+    "Transit_Bus_Electric_60ft_880kWh",
     "Transit_Bus_Diesel_40ft",
     "Transit_Bus_Diesel_60ft",
-    "Transit_Bus_Hybrid_40ft",
-    "Transit_Bus_Hybrid_60ft",
+    "Transit_Bus_Diesel_Hybrid_40ft",
+    "Transit_Bus_Diesel_Hybrid_60ft",
     "Transit_Bus_CNG_40ft",
     "Transit_Bus_CNG_60ft",
+    "Coach_Bus_Diesel_45ft",
+    "Coach_Bus_Electric_45ft_389kWh",
 ]
 
 
