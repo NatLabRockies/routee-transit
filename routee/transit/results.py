@@ -290,6 +290,49 @@ def _exploded_block_routes(
     return exploded
 
 
+def compress_exploded_block_routes(blocks: pd.DataFrame) -> pd.DataFrame:
+    """Reverse ``explode_routes=True`` from already-saved block results.
+
+    Recovers the default rolled-up schema (one row per block, with
+    ``route_ids``/``agency_ids`` list columns) directly from an exploded
+    ``block_energy_predictions.csv`` (one row per block and revenue route),
+    with no need to rerun map matching or energy prediction. This is lossless:
+    each route contributes exactly one agency pairing (see
+    :func:`aggregate_block_predictions`), so the distinct ``route_id``/
+    ``agency_id`` values observed per block across the exploded rows are
+    exactly what the rolled-up aggregation would have produced from trips.
+
+    Parameters
+    ----------
+    blocks : pd.DataFrame
+            Exploded block results, as read from a ``block_energy_predictions.csv``
+            saved with ``explode_block_routes=True``.
+
+    Returns
+    -------
+    pd.DataFrame
+            Rolled-up block results, one row per vehicle/date/block_id.
+    """
+    keys = ["vehicle", "date", "block_id"]
+    columns = block_result_columns(explode_routes=False) + [
+        "feasible_without_deadhead",
+        "feasible_with_deadhead",
+    ]
+    if blocks.empty:
+        return pd.DataFrame(columns=columns)
+
+    constant_columns = [
+        column
+        for column in (*BLOCK_ENERGY_COLUMNS, "feasible_without_deadhead", "feasible_with_deadhead")
+        if column in blocks and column not in keys
+    ]
+    rolled = blocks.groupby(keys, sort=True)[constant_columns].first()
+    index = cast(pd.MultiIndex, rolled.index)
+    rolled["route_ids"] = _grouped_id_lists(blocks, keys, "route_id", index)
+    rolled["agency_ids"] = _grouped_id_lists(blocks, keys, "agency_id", index)
+    return rolled.reset_index()[columns]
+
+
 def aggregate_block_predictions(
     trips: pd.DataFrame,
     vehicle_specs: Mapping[str, VehicleSpec] | None = None,
