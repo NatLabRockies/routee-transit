@@ -5,7 +5,7 @@ RouteE-Transit energy predictions are stored within the `energy_predictions` att
 * `link_energy_predictions.csv`: More granular energy predictions at the road link level. These can be used, for example, to map individual bus trips and see which segments are most energy intensive.
 * `block_energy_predictions.csv`: Daily energy totals and feasibility flags for each GTFS block and vehicle model. See [](prediction) for its columns.
 * `routes.geojson`: Per-route energy summaries drawn on each route's most common shape.
-* `vehicles.csv`: Specifications of the vehicle models used, including the usable capacity behind the block feasibility flags.
+* `vehicles.csv`: Specifications of the vehicle models used, including the usable capacity behind the block feasibility flags. Batch pipelines that run many datasets under a shared root directory (e.g. `scripts/hpc/analyze_full_feed.py`) write a single `vehicles.csv` at that root, alongside `feeds.csv`, rather than one per dataset; pass `save_vehicle_specs=False` and call `routee.transit.vehicle_specs.save_vehicle_specs_csv()` directly in that case.
 * `tods/`: [TODS](https://tods-transit.org/spec/) supplement files describing the inferred deadhead trips, written only when deadhead trips were added.
 
 In code, the same results are reachable through:

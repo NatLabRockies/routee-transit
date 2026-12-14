@@ -12,6 +12,7 @@ if __name__ == "__main__":
     import warnings
 
     from routee.transit import GTFSEnergyPredictor, package_root
+    from routee.transit.vehicle_specs import save_vehicle_specs_csv
 
     # Suppress GDAL/PROJ warnings
     os.environ["PROJ_DEBUG"] = "0"
@@ -31,13 +32,21 @@ if __name__ == "__main__":
     n_proc = int(os.environ.get("SLURM_CPUS_PER_TASK", "8"))
     routee_vehicle_models = [
         "Transit_Bus_Electric_40ft_300kWh",
+        "Transit_Bus_Electric_40ft_440kWh",
+        "Transit_Bus_Electric_40ft_550kWh",
+        "Transit_Bus_Electric_40ft_660kWh",
         "Transit_Bus_Electric_60ft_600kWh",
+        "Transit_Bus_Electric_60ft_660kWh",
+        "Transit_Bus_Electric_60ft_770kWh",
+        "Transit_Bus_Electric_60ft_880kWh",
         "Transit_Bus_Diesel_40ft",
         "Transit_Bus_Diesel_60ft",
+        "Transit_Bus_Diesel_Hybrid_40ft",
+        "Transit_Bus_Diesel_Hybrid_60ft",
         "Transit_Bus_CNG_40ft",
         "Transit_Bus_CNG_60ft",
-        "Transit_Bus_Hybrid_40ft",
-        "Transit_Bus_Hybrid_60ft",
+        "Coach_Bus_Diesel_45ft",
+        "Coach_Bus_Electric_45ft_389kWh",
     ]
 
     # The app only consumes the aggregated trip results; these exports are large
@@ -76,6 +85,10 @@ if __name__ == "__main__":
     feeds_incl = feeds["id"].tolist()
     datasets_incl = datasets["id"].tolist()  # assumes no validation errors
 
+    # Shared across every dataset under this db_root, so written once here
+    # rather than duplicating it into each dataset's results/ directory.
+    save_vehicle_specs_csv(routee_vehicle_models, db_root / "vehicles.csv")
+
     for ix, d_id in enumerate(datasets_incl):
         input_directory = db_root / d_id / "gtfs"
         output_directory = db_root / d_id / "results"
@@ -109,6 +122,7 @@ if __name__ == "__main__":
             save_link_level=save_link_results,
             save_route_shapes=True,
             save_block_level=True,
+            save_vehicle_specs=False,
         )
 
         # The FTA app expects one row per (trip, vehicle), so collapse the date

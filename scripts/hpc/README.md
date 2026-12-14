@@ -147,6 +147,9 @@ repo-relative.
 | `test_overpass_parallel.py`        | Benchmarks safe Overpass concurrency for the pre-cache phase          |
 | `debug_map_matching_oom.py/.sh`    | Per-shape map-matching memory debugging for one dataset               |
 
+`analyze_full_feed.py` writes one shared `<db_root>/vehicles.csv` (alongside
+`feeds.csv`/`datasets.csv`) the first time it runs against a given `db_root`.
+
 **Pre-caching is mandatory.** Without it, every dataset in the analysis phase
 downloads its own OSM network concurrently and the public Overpass server
 blocks the node IP. Give it its own job so it can't eat the analysis window:
