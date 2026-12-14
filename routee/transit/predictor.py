@@ -774,10 +774,13 @@ class GTFSEnergyPredictor:
                     self._bbox = new_bbox
                     return
 
-        if not self.overwrite and self.app is not None:
+        if not self.overwrite and not rebuild_cache and self.app is not None:
             return
 
-        if self.overwrite and cache_dir and cache_dir.exists():
+        # Clear stale caches too: leaving old files in place lets compass's own
+        # shutil.copy() collide with files a previous run (possibly a different
+        # user) already owns, which fails with EPERM on the chmod it implies.
+        if (self.overwrite or rebuild_cache) and cache_dir and cache_dir.exists():
             logger.info(f"Clearing CompassApp cache at {cache_dir}")
             shutil.rmtree(cache_dir)
 

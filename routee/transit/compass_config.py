@@ -149,5 +149,5 @@ def copy_custom_vehicle_models(
 
         bin_name = Path(config["model_input_file"]).name
         bin_src = src_dir.joinpath(bin_name)
-        shutil.copy(str(bin_src), vehicles_out / bin_name)
+        shutil.copyfile(str(bin_src), vehicles_out / bin_name)
         logger.info(f"Copied custom vehicle model '{model_name}' to {vehicles_out}")
