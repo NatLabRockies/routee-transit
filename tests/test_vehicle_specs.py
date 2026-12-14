@@ -1,8 +1,10 @@
 """Tests for vehicle capacity specs and block feasibility flags."""
 
 import io
+import tempfile
 import unittest
 from dataclasses import replace
+from pathlib import Path
 
 import pandas as pd
 
@@ -12,6 +14,7 @@ from routee.transit.vehicle_specs import (
     _spec_from_config,
     load_vehicle_specs,
     normalize_energy_unit,
+    save_vehicle_specs_csv,
     vehicle_specs_table,
 )
 
@@ -34,7 +37,9 @@ class TestVehicleSpecs(unittest.TestCase):
         for name, spec in specs.items():
             self.assertEqual(name, spec.name)
             self.assertGreater(spec.capacity, 0)
-            self.assertIn(spec.capacity_unit, {"kWh", "gallons_diesel"})
+            self.assertIn(
+                spec.capacity_unit, {"kWh", "gallons_diesel", "gallons_gasoline"}
+            )
             self.assertGreater(spec.usable_capacity_fraction, 0)
             self.assertLessEqual(spec.usable_capacity_fraction, 1)
 
@@ -64,10 +69,12 @@ class TestVehicleSpecs(unittest.TestCase):
                 "vehicle",
                 "display_name",
                 "powertrain",
+                "fuel_type",
                 "capacity",
                 "capacity_unit",
                 "usable_capacity_fraction",
                 "usable_capacity",
+                "DGE_per_unit",
             ],
         )
         self.assertEqual(table["vehicle"].tolist(), sorted(table["vehicle"]))
@@ -88,10 +95,18 @@ class TestVehicleSpecs(unittest.TestCase):
                 "Transit_Bus_CNG_60ft": "60' CNG",
                 "Transit_Bus_Diesel_40ft": "40' Diesel",
                 "Transit_Bus_Diesel_60ft": "60' Diesel",
+                "Transit_Bus_Diesel_Hybrid_40ft": "40' Diesel Hybrid",
+                "Transit_Bus_Diesel_Hybrid_60ft": "60' Diesel Hybrid",
                 "Transit_Bus_Electric_40ft_300kWh": "40' Electric (300 kWh)",
+                "Transit_Bus_Electric_40ft_440kWh": "40' Electric (440 kWh)",
+                "Transit_Bus_Electric_40ft_550kWh": "40' Electric (550 kWh)",
+                "Transit_Bus_Electric_40ft_660kWh": "40' Electric (660 kWh)",
                 "Transit_Bus_Electric_60ft_600kWh": "60' Electric (600 kWh)",
-                "Transit_Bus_Hybrid_40ft": "40' Hybrid",
-                "Transit_Bus_Hybrid_60ft": "60' Hybrid",
+                "Transit_Bus_Electric_60ft_660kWh": "60' Electric (660 kWh)",
+                "Transit_Bus_Electric_60ft_770kWh": "60' Electric (770 kWh)",
+                "Transit_Bus_Electric_60ft_880kWh": "60' Electric (880 kWh)",
+                "Coach_Bus_Diesel_45ft": "45' Diesel Coach",
+                "Coach_Bus_Electric_45ft_389kWh": "45' Electric Coach (389 kWh)",
             },
         )
 
@@ -119,6 +134,21 @@ class TestVehicleSpecs(unittest.TestCase):
         self.assertTrue(table.empty)
         self.assertIn("display_name", table.columns)
         self.assertNotIn("mass_estimate_lbs", table.columns)
+
+    def test_save_vehicle_specs_csv_writes_requested_models(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            output_path = Path(tmp_dir) / "vehicles.csv"
+            returned_path = save_vehicle_specs_csv(
+                ["Transit_Bus_Electric_40ft_300kWh"], output_path
+            )
+            self.assertEqual(returned_path, output_path)
+            exported = pd.read_csv(output_path)
+            self.assertEqual(
+                exported["vehicle"].tolist(), ["Transit_Bus_Electric_40ft_300kWh"]
+            )
+            self.assertEqual(
+                [p.name for p in Path(tmp_dir).iterdir()], ["vehicles.csv"]
+            )
 
 
 class TestBlockFeasibility(unittest.TestCase):
