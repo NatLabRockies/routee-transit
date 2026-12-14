@@ -88,6 +88,20 @@ patchelf = "*"
 # the conda build pulls pandas 3.x, which conflicts with this project's
 # pandas>=2.3.3,<3 pin. Install it from the local-osm extra instead.
 osmium-tool = "*"
+# conda-forge's gcc/binutils/sysroot were already resolved transitively (e.g.
+# via rust), but only as the low-level "_impl" packages, which don't run the
+# activate.d scripts that set CC/LDFLAGS/--sysroot. Without that, cargo/rustc
+# silently fell back to each build node's own /usr/bin/cc, linking against
+# whatever glibc that specific node has instead of the portable, pinned
+# sysroot -- producing a routee_transit_py.so that only runs on nodes with a
+# glibc at least as new as the build node's (observed: undefined symbol
+# __isoc23_strtoll on RHEL9 nodes with older glibc after building on a node
+# with a newer one). These two top-level packages trigger that activation.
+c-compiler = "*"
+cxx-compiler = "*"
+
+[tool.pixi.feature.hpc.pypi-dependencies]
+pyrosm = ">=0.6,<1"
 
 [tool.pixi.feature.hpc.activation.env]
 ONNXRUNTIME_DIR = "$PIXI_PROJECT_ROOT/build/onnxruntime"
