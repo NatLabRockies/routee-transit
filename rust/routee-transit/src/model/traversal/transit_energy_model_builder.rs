@@ -30,6 +30,10 @@ struct TransitBevVehicleConfig {
     prediction_model: PredictionModelConfig,
     #[allow(dead_code)]
     display_name: Option<String>,
+    /// Powertrain/fuel label for reporting. Declared here so it survives
+    /// `deny_unknown_fields`; only the Python layer reads it.
+    #[allow(dead_code)]
+    fuel_type: Option<String>,
     battery_capacity: f64,
     battery_capacity_unit: EnergyUnit,
     /// Share of nameplate capacity available in service. Declared here so it
@@ -53,6 +57,10 @@ struct TransitIceVehicleConfig {
     prediction_model: PredictionModelConfig,
     #[allow(dead_code)]
     display_name: Option<String>,
+    /// Powertrain/fuel label for reporting. Declared here so it survives
+    /// `deny_unknown_fields`; only the Python layer reads it.
+    #[allow(dead_code)]
+    fuel_type: Option<String>,
     /// Tank size, declared here so it survives `deny_unknown_fields`. Only the
     /// Python layer consumes it (range/feasibility reporting); the traversal
     /// model does not constrain energy against it.
