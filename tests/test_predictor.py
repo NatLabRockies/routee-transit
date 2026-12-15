@@ -6,11 +6,8 @@ from unittest.mock import MagicMock, patch
 
 import pandas as pd
 
-from routee.transit.predictor import (
-    GGE_PER_GALLON_DIESEL,
-    KWH_PER_GGE,
-    GTFSEnergyPredictor,
-)
+from routee.transit.predictor import GTFSEnergyPredictor
+from routee.transit.vehicle_specs import GGE_PER_GALLON_DIESEL, KWH_PER_GGE
 
 
 class TestPredictor(unittest.TestCase):
