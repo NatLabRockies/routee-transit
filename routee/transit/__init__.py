@@ -21,9 +21,15 @@ from .ntd import (
     load_ntd_facilities,
     match_agency_to_ntd,
 )
+from .osmnx_patches import patch_osmnx_elevation_squeeze_bug
 from .predictor import GTFSEnergyPredictor
 from .thermal_energy import add_HVAC_energy
 from .tods_export import write_tods_deadhead
+
+# Must run before any graph build (TransitCompassApp.from_graph -> osmnx's
+# add_node_elevations_raster), which forks worker processes that inherit
+# whatever is already patched at that point.
+patch_osmnx_elevation_squeeze_bug()
 
 
 def package_root() -> Path:

@@ -45,6 +45,7 @@ from routee.transit.depot_deadhead import (
 from routee.transit.gtfs_processing import (
     build_corridor_polygon,
     extend_trip_traces,
+    load_gtfs_feed,
     timedelta_to_gtfs_time,
     upsample_shape,
     write_gtfs_stops,
@@ -72,19 +73,17 @@ from routee.transit.speed_model import (
 )
 from routee.transit.thermal_energy import add_HVAC_energy
 from routee.transit.tods_export import write_tods_deadhead
-from routee.transit.vehicle_specs import load_vehicle_specs, vehicle_specs_table
+from routee.transit.vehicle_specs import (
+    GGE_PER_GALLON_DIESEL,
+    KWH_PER_GALLON_DIESEL,
+    KWH_PER_GGE,
+    load_vehicle_specs,
+    save_vehicle_specs_csv,
+)
 
 logger = logging.getLogger(__name__)
 
 MI_PER_KM = 0.6213712
-
-# EPA/DOE gasoline gallon equivalent (GGE) conversion factors
-# Source: DOE Alternative Fuels Data Center (AFDC) fuel properties
-KWH_PER_GGE = 33.7  # 1 GGE = 33.7 kWh (EPA standard)
-GGE_PER_GALLON_DIESEL = 1.136  # 1 gallon diesel = 1.136 GGE (DOE AFDC)
-# Derived so all energy<->fuel conversions stay mutually consistent:
-# 1 gallon diesel = 1.136 GGE = 1.136 * 33.7 kWh ≈ 38.28 kWh.
-KWH_PER_GALLON_DIESEL = GGE_PER_GALLON_DIESEL * KWH_PER_GGE
 MILES_PER_GALLON_TO_KWH = KWH_PER_GGE  # backward-compatible alias
 
 
@@ -198,6 +197,44 @@ VEHICLE_MODELS: dict[str, dict[str, str | float]] = {
         "unit": "kWh",
         "gge_per_unit": 1.0 / KWH_PER_GGE,
     },
+    # --- Superseded by gradeit02-trained replacements below. Commented out
+    # (not deleted) so the old generic bundled models can be restored by
+    # uncommenting these and commenting out/removing the gradeit02 block.
+    # "Transit_Bus_Diesel_40ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "gallons_diesel",
+    #     "gge_per_unit": GGE_PER_GALLON_DIESEL,
+    #     "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    # },
+    # "Transit_Bus_Diesel_60ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "gallons_diesel",
+    #     "gge_per_unit": GGE_PER_GALLON_DIESEL,
+    #     "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    # },
+    # "Transit_Bus_CNG_40ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "kWh",
+    #     "gge_per_unit": 1.0 / KWH_PER_GGE,
+    # },
+    # "Transit_Bus_CNG_60ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "kWh",
+    #     "gge_per_unit": 1.0 / KWH_PER_GGE,
+    # },
+    # "Transit_Bus_Hybrid_40ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "gallons_diesel",
+    #     "gge_per_unit": GGE_PER_GALLON_DIESEL,
+    #     "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    # },
+    # "Transit_Bus_Hybrid_60ft": {
+    #     "energy_field": "trip_energy_liquid",
+    #     "unit": "gallons_diesel",
+    #     "gge_per_unit": GGE_PER_GALLON_DIESEL,
+    #     "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    # },
+    # --- gradeit02-trained replacements (routee/transit/resources/vehicle_models_gradeit02) ---
     "Transit_Bus_Diesel_40ft": {
         "energy_field": "trip_energy_liquid",
         "unit": "gallons_diesel",
@@ -212,25 +249,68 @@ VEHICLE_MODELS: dict[str, dict[str, str | float]] = {
     },
     "Transit_Bus_CNG_40ft": {
         "energy_field": "trip_energy_liquid",
-        "unit": "kWh",
-        "gge_per_unit": 1.0 / KWH_PER_GGE,
+        "unit": "gallons_gasoline",
+        "gge_per_unit": 1.0,
+        "kwh_per_output_unit": KWH_PER_GGE,
     },
     "Transit_Bus_CNG_60ft": {
         "energy_field": "trip_energy_liquid",
+        "unit": "gallons_gasoline",
+        "gge_per_unit": 1.0,
+        "kwh_per_output_unit": KWH_PER_GGE,
+    },
+    "Transit_Bus_Diesel_Hybrid_40ft": {
+        "energy_field": "trip_energy_liquid",
+        "unit": "gallons_diesel",
+        "gge_per_unit": GGE_PER_GALLON_DIESEL,
+        "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    },
+    "Transit_Bus_Diesel_Hybrid_60ft": {
+        "energy_field": "trip_energy_liquid",
+        "unit": "gallons_diesel",
+        "gge_per_unit": GGE_PER_GALLON_DIESEL,
+        "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    },
+    "Transit_Bus_Electric_40ft_440kWh": {
+        "energy_field": "trip_energy_electric",
         "unit": "kWh",
         "gge_per_unit": 1.0 / KWH_PER_GGE,
     },
-    "Transit_Bus_Hybrid_40ft": {
+    "Transit_Bus_Electric_40ft_550kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
+    },
+    "Transit_Bus_Electric_40ft_660kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
+    },
+    "Transit_Bus_Electric_60ft_660kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
+    },
+    "Transit_Bus_Electric_60ft_770kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
+    },
+    "Transit_Bus_Electric_60ft_880kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
+    },
+    "Coach_Bus_Diesel_45ft": {
         "energy_field": "trip_energy_liquid",
         "unit": "gallons_diesel",
         "gge_per_unit": GGE_PER_GALLON_DIESEL,
         "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
     },
-    "Transit_Bus_Hybrid_60ft": {
-        "energy_field": "trip_energy_liquid",
-        "unit": "gallons_diesel",
-        "gge_per_unit": GGE_PER_GALLON_DIESEL,
-        "kwh_per_output_unit": KWH_PER_GALLON_DIESEL,
+    "Coach_Bus_Electric_45ft_389kWh": {
+        "energy_field": "trip_energy_electric",
+        "unit": "kWh",
+        "gge_per_unit": 1.0 / KWH_PER_GGE,
     },
 }
 
@@ -605,7 +685,7 @@ class GTFSEnergyPredictor:
             if "route_color" in header:
                 req_cols["routes"] = ["route_color"]
 
-        self.feed = Feed.from_dir(self.gtfs_path, columns=req_cols)
+        self.feed = load_gtfs_feed(self.gtfs_path, columns=req_cols)
 
         agencies = self.feed.agency.agency_name.unique().tolist()
         logger.info(
@@ -2176,7 +2256,10 @@ class GTFSEnergyPredictor:
             save_route_shapes: Whether to export per-route energy summaries on
                 each route's most common shape as ``routes.geojson``.
             save_vehicle_specs: Whether to export the vehicle capacity summary
-                that block feasibility flags are derived from.
+                that block feasibility flags are derived from. Batch pipelines
+                that call this once per dataset under a shared root directory
+                should pass False here and write one shared ``vehicles.csv`` at
+                that root instead, via :func:`routee.transit.vehicle_specs.save_vehicle_specs_csv`.
 
         Raises:
             RuntimeError: If no predictions have been generated yet
@@ -2241,11 +2324,10 @@ class GTFSEnergyPredictor:
             logger.info(f"Saved {len(routes_gdf)} route shapes to {routes_path}")
 
         if save_vehicle_specs:
-            specs_df = vehicle_specs_table(
-                load_vehicle_specs(self.vehicle_models or list(VEHICLE_MODELS.keys()))
+            specs_path = save_vehicle_specs_csv(
+                self.vehicle_models or list(VEHICLE_MODELS.keys()),
+                output_path / "vehicles.csv",
             )
-            specs_path = output_path / "vehicles.csv"
-            specs_df.to_csv(specs_path, index=False)
             logger.info(f"Saved vehicle specifications to {specs_path}")
 
         # Save RouteE inputs

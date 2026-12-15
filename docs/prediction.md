@@ -60,18 +60,26 @@ Shape traces (both revenue and deadhead) are upsampled to approximately 1 Hz res
 
 ### Powertrain energy
 
-RouteE-Compass — via a custom Rust extension bundled with RouteE-Transit — predicts energy consumption from the road link features computed above. Eight transit bus models are included:
+RouteE-Compass — via a custom Rust extension bundled with RouteE-Transit — predicts energy consumption from the road link features computed above. Sixteen transit bus models are included:
 
 | Model name | Powertrain | Curb-mass estimate | Reported unit |
 |---|---|---|---|
-| `Transit_Bus_Electric_40ft_300kWh` | Battery electric, 300 kWh | 32,000 lb | kWh |
-| `Transit_Bus_Electric_60ft_600kWh` | Battery electric, 600 kWh | 40,000 lb | kWh |
-| `Transit_Bus_Diesel_40ft` | Diesel | 28,000 lb | gallons diesel |
-| `Transit_Bus_Diesel_60ft` | Diesel | 40,000 lb | gallons diesel |
-| `Transit_Bus_Hybrid_40ft` | Diesel hybrid | 32,000 lb | gallons diesel |
-| `Transit_Bus_Hybrid_60ft` | Diesel hybrid | 45,000 lb | gallons diesel |
-| `Transit_Bus_CNG_40ft` | Compressed natural gas | 30,000 lb | kWh |
-| `Transit_Bus_CNG_60ft` | Compressed natural gas | 43,000 lb | kWh |
+| `Transit_Bus_Electric_40ft_300kWh` | Battery electric, 300 kWh | 38,700 lb | kWh |
+| `Transit_Bus_Electric_40ft_440kWh` | Battery electric, 440 kWh | 37,850 lb | kWh |
+| `Transit_Bus_Electric_40ft_550kWh` | Battery electric, 550 kWh | 39,250 lb | kWh |
+| `Transit_Bus_Electric_40ft_660kWh` | Battery electric, 660 kWh | 40,650 lb | kWh |
+| `Transit_Bus_Electric_60ft_600kWh` | Battery electric, 600 kWh | 60,140 lb | kWh |
+| `Transit_Bus_Electric_60ft_660kWh` | Battery electric, 660 kWh | 60,940 lb | kWh |
+| `Transit_Bus_Electric_60ft_770kWh` | Battery electric, 770 kWh | 62,340 lb | kWh |
+| `Transit_Bus_Electric_60ft_880kWh` | Battery electric, 880 kWh | 63,740 lb | kWh |
+| `Transit_Bus_Diesel_40ft` | Diesel | 33,320 lb | gallons diesel |
+| `Transit_Bus_Diesel_60ft` | Diesel | 47,920 lb | gallons diesel |
+| `Transit_Bus_Diesel_Hybrid_40ft` | Diesel hybrid | 36,070 lb | gallons diesel |
+| `Transit_Bus_Diesel_Hybrid_60ft` | Diesel hybrid | 53,290 lb | gallons diesel |
+| `Transit_Bus_CNG_40ft` | Compressed natural gas | 50,280 lb | gallons gasoline |
+| `Transit_Bus_CNG_60ft` | Compressed natural gas | 50,280 lb | gallons gasoline |
+| `Coach_Bus_Diesel_45ft` | Diesel coach | 44,780 lb | gallons diesel |
+| `Coach_Bus_Electric_45ft_389kWh` | Battery electric coach, 389 kWh | 52,340 lb | kWh |
 
 Each model is a RouteE-Powertrain model whose energy rate (kWh per kilometer) is a
 function of link speed and road grade. The models are evaluated in Rust through a

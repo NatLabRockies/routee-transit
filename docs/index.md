@@ -48,18 +48,26 @@ predictor.run(
 For a full example, see [](examples/Utah_Transit_Agency_example).
 
 ## Available Models
-Eight pre-trained transit bus models are bundled with RouteE-Transit and are selected via the `vehicle_models` parameter:
+Sixteen pre-trained transit bus models are bundled with RouteE-Transit and are selected via the `vehicle_models` parameter:
 
 | Model Name | Powertrain | Bus Length | Reported Energy Unit |
 |---|---|---|---|
 | `Transit_Bus_Electric_40ft_300kWh` | Battery electric (300 kWh pack) | 40 ft | kWh |
+| `Transit_Bus_Electric_40ft_440kWh` | Battery electric (440 kWh pack) | 40 ft | kWh |
+| `Transit_Bus_Electric_40ft_550kWh` | Battery electric (550 kWh pack) | 40 ft | kWh |
+| `Transit_Bus_Electric_40ft_660kWh` | Battery electric (660 kWh pack) | 40 ft | kWh |
 | `Transit_Bus_Electric_60ft_600kWh` | Battery electric (600 kWh pack) | 60 ft | kWh |
+| `Transit_Bus_Electric_60ft_660kWh` | Battery electric (660 kWh pack) | 60 ft | kWh |
+| `Transit_Bus_Electric_60ft_770kWh` | Battery electric (770 kWh pack) | 60 ft | kWh |
+| `Transit_Bus_Electric_60ft_880kWh` | Battery electric (880 kWh pack) | 60 ft | kWh |
 | `Transit_Bus_Diesel_40ft` | Diesel | 40 ft | gallons_diesel |
 | `Transit_Bus_Diesel_60ft` | Diesel | 60 ft | gallons_diesel |
-| `Transit_Bus_Hybrid_40ft` | Diesel hybrid | 40 ft | gallons_diesel |
-| `Transit_Bus_Hybrid_60ft` | Diesel hybrid | 60 ft | gallons_diesel |
-| `Transit_Bus_CNG_40ft` | Compressed natural gas | 40 ft | kWh |
-| `Transit_Bus_CNG_60ft` | Compressed natural gas | 60 ft | kWh |
+| `Transit_Bus_Diesel_Hybrid_40ft` | Diesel hybrid | 40 ft | gallons_diesel |
+| `Transit_Bus_Diesel_Hybrid_60ft` | Diesel hybrid | 60 ft | gallons_diesel |
+| `Transit_Bus_CNG_40ft` | Compressed natural gas | 40 ft | gallons_gasoline |
+| `Transit_Bus_CNG_60ft` | Compressed natural gas | 60 ft | gallons_gasoline |
+| `Coach_Bus_Diesel_45ft` | Diesel | 45 ft (coach) | gallons_diesel |
+| `Coach_Bus_Electric_45ft_389kWh` | Battery electric (389 kWh pack) | 45 ft (coach) | kWh |
 
 If `vehicle_models` is omitted, every supported model is run. All bundled models are
 [RouteE-Powertrain](https://github.com/NatLabRockies/routee-powertrain) models evaluated

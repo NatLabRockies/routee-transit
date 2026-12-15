@@ -10,6 +10,7 @@ import pandas as pd
 import requests
 from gtfsblocks import Feed
 
+from routee.transit.gtfs_processing import load_gtfs_feed
 from routee.transit.ntd import match_agency_to_ntd
 from scripts.feeds.extract_static_gtfs import GtfsExtractor
 
@@ -503,7 +504,7 @@ def process_dataset(
             print(f"Dataset extracted to {extract_path}")
 
         # Read in the full dataset
-        dataset = Feed.from_dir(extract_path)
+        dataset = load_gtfs_feed(extract_path)
         routes = dataset.routes
         trips = dataset.trips
 
@@ -542,8 +543,10 @@ def process_dataset(
         if summary.get("includes_bus_trips"):
             agency_metrics = compute_agency_metrics(dataset, dataset_id, bus_trips)
 
-    except (ValueError, FileNotFoundError):
-        pass  # return summary as-is
+    except (ValueError, FileNotFoundError) as e:
+        # Leave includes_bus_trips/includes_all_bus_shapes unset (summary as-is),
+        # but log so a malformed feed doesn't silently masquerade as "no bus trips".
+        logger.warning("Failed to process dataset %s: %s", dataset_id, e)
 
     return summary, agency_metrics
 
