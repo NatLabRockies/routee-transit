@@ -143,7 +143,9 @@ def compare_energy(
                     }
                 )
 
-        same_unit = merged[merged["energy_unit_old"] == merged["energy_unit_new"]].copy()
+        same_unit = merged[
+            merged["energy_unit_old"] == merged["energy_unit_new"]
+        ].copy()
         if not same_unit.empty:
             same_unit["dataset_id"] = dataset_id
             same_unit["pct_diff"] = (
@@ -209,7 +211,9 @@ def main() -> None:
     both_success = status[
         (status["status_old"] == "success") & (status["status_new"] == "success")
     ]["dataset_id"].tolist()
-    logger.info("%d dataset(s) succeeded in both runs; comparing those", len(both_success))
+    logger.info(
+        "%d dataset(s) succeeded in both runs; comparing those", len(both_success)
+    )
 
     structure = compare_structure(args.old_db_root, args.new_db_root, both_success)
     structure.to_csv(args.out / "structure_diff.csv", index=False)

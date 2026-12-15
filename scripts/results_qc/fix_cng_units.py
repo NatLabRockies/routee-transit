@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import logging
 from pathlib import Path
+from typing import Any, Hashable
 
 import pandas as pd
 
@@ -34,9 +35,20 @@ CNG_VEHICLES = {"Transit_Bus_CNG_40ft", "Transit_Bus_CNG_60ft"}
 TRIP_FILES = ["trip_energy_predictions.csv"]
 BLOCK_FILES = ["block_energy_predictions.csv", "block_energy_predictions_expanded.csv"]
 
+# GTFS IDs are strings per spec, but numeric-looking ones (e.g. agency_id "1")
+# get silently read back as float64 (and re-saved as "1.0") if a blank value
+# anywhere in the column makes pandas infer a numeric dtype instead.
+ID_DTYPES: dict[Hashable, Any] = {
+    "trip_id": str,
+    "route_id": str,
+    "block_id": str,
+    "shape_id": str,
+    "agency_id": str,
+}
+
 
 def fix_trip_file(path: Path) -> bool:
-    df = pd.read_csv(path)
+    df = pd.read_csv(path, dtype=ID_DTYPES)
     mask = df["vehicle"].isin(CNG_VEHICLES) & (df["energy_unit"] == "kWh")
     if not mask.any():
         return False
@@ -47,7 +59,7 @@ def fix_trip_file(path: Path) -> bool:
 
 
 def fix_block_file(path: Path) -> bool:
-    df = pd.read_csv(path)
+    df = pd.read_csv(path, dtype=ID_DTYPES)
     mask = df["vehicle"].isin(CNG_VEHICLES) & (df["energy_unit"] == "kWh")
     if not mask.any():
         return False

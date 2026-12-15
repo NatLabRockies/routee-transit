@@ -23,15 +23,24 @@ import argparse
 import json
 import logging
 from pathlib import Path
+from typing import Any, Hashable
 
 import pandas as pd
 
-from routee.transit.results import BLOCK_ROUTE_LIST_COLUMNS, compress_exploded_block_routes
+from routee.transit.results import (
+    BLOCK_ROUTE_LIST_COLUMNS,
+    compress_exploded_block_routes,
+)
 
 logger = logging.getLogger("compress_block_results")
 
 EXPANDED_NAME = "block_energy_predictions_expanded.csv"
 COMPRESSED_NAME = "block_energy_predictions.csv"
+
+# GTFS IDs are strings per spec, but numeric-looking ones (e.g. agency_id "1")
+# get silently read back as float64 (and re-saved as "1.0") if a blank value
+# anywhere in the column makes pandas infer a numeric dtype instead.
+ID_DTYPES: dict[Hashable, Any] = {"block_id": str, "route_id": str, "agency_id": str}
 
 
 def convert_one(results_dir: Path) -> bool:
@@ -46,7 +55,7 @@ def convert_one(results_dir: Path) -> bool:
     else:
         return False
 
-    exploded = pd.read_csv(src)
+    exploded = pd.read_csv(src, dtype=ID_DTYPES)
     compressed = compress_exploded_block_routes(exploded)
     for column in BLOCK_ROUTE_LIST_COLUMNS:
         compressed[column] = compressed[column].map(json.dumps)

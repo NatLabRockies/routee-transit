@@ -323,7 +323,11 @@ def compress_exploded_block_routes(blocks: pd.DataFrame) -> pd.DataFrame:
 
     constant_columns = [
         column
-        for column in (*BLOCK_ENERGY_COLUMNS, "feasible_without_deadhead", "feasible_with_deadhead")
+        for column in (
+            *BLOCK_ENERGY_COLUMNS,
+            "feasible_without_deadhead",
+            "feasible_with_deadhead",
+        )
         if column in blocks and column not in keys
     ]
     rolled = blocks.groupby(keys, sort=True)[constant_columns].first()
