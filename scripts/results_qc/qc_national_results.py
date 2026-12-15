@@ -40,6 +40,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 from matplotlib.figure import Figure
 
@@ -262,7 +263,7 @@ def read_status(results_dir: Path) -> dict[str, Any]:
 
 def summarize_trips(
     trips: pd.DataFrame,
-) -> tuple[list[dict[str, Any]], dict[str, np.ndarray]]:
+) -> tuple[list[dict[str, Any]], dict[str, npt.NDArray[Any]]]:
     """Agency-level rates per vehicle and fixed-bin trip-rate histograms."""
     trips = trips.copy()
     trips["trip_count"] = trips["trip_count"].fillna(0)
@@ -277,7 +278,7 @@ def summarize_trips(
     trips["annual_hvac"] = trips["hvac_energy_kWh"].fillna(0) * trips["trip_count"]
 
     rows: list[dict[str, Any]] = []
-    hists: dict[str, np.ndarray] = {}
+    hists: dict[str, npt.NDArray[Any]] = {}
     for vehicle, v in trips.groupby("vehicle"):
         svc = v.loc[v["is_service"] & v["valid"]]
         allv = v.loc[v["valid"]]
@@ -329,7 +330,7 @@ def summarize_trips(
 
 
 def weighted_quantiles_from_hist(
-    counts: np.ndarray, bin_edges: np.ndarray, qs: list[float]
+    counts: npt.NDArray[Any], bin_edges: npt.NDArray[Any], qs: list[float]
 ) -> list[float]:
     """Approximate quantiles from a fixed-bin weighted histogram.
 
@@ -344,7 +345,7 @@ def weighted_quantiles_from_hist(
 
 
 def weighted_quantiles(
-    values: np.ndarray, weights: np.ndarray, qs: list[float]
+    values: npt.NDArray[Any], weights: npt.NDArray[Any], qs: list[float]
 ) -> list[float]:
     order = np.argsort(values)
     values, weights = values[order], weights[order]
@@ -536,7 +537,7 @@ def fig_to_html(fig: Figure) -> str:
     return f'<img src="data:image/png;base64,{data}"/>'
 
 
-def vehicle_grid(n_vehicles: int, ncols: int = 4) -> tuple[Figure, np.ndarray]:
+def vehicle_grid(n_vehicles: int, ncols: int = 4) -> tuple[Figure, npt.NDArray[Any]]:
     """Fig/axes grid sized to fit every vehicle, ``ncols`` wide.
 
     Fixed at ``2, 4`` used to silently truncate to the first 8 vehicles (in
@@ -570,7 +571,7 @@ def plot_agency_hist(agency: pd.DataFrame, vehicles: list[str]) -> str:
     return fig_to_html(fig)
 
 
-def plot_trip_hist(hists: dict[str, np.ndarray], vehicles: list[str]) -> str:
+def plot_trip_hist(hists: dict[str, npt.NDArray[Any]], vehicles: list[str]) -> str:
     fig, axes = vehicle_grid(len(vehicles))
     for ax, vehicle in zip(axes.flat, vehicles):
         h = hists.get(vehicle)
@@ -799,7 +800,7 @@ def build_report(
     db_root: Path,
     status: pd.DataFrame,
     agency: pd.DataFrame,
-    hists: dict[str, np.ndarray],
+    hists: dict[str, npt.NDArray[Any]],
     daily: pd.DataFrame,
     season: pd.DataFrame,
     flags: pd.DataFrame,
@@ -963,7 +964,7 @@ def main() -> int:
     agency["region"] = agency["region"].fillna("Multi/Unknown")
     agency.to_csv(args.out / "agency_vehicle_summary.csv", index=False)
 
-    hists: dict[str, np.ndarray] = {}
+    hists: dict[str, npt.NDArray[Any]] = {}
     for r in results:
         for vehicle, h in r["hists"].items():
             hists[vehicle] = hists.get(vehicle, 0) + h
