@@ -110,9 +110,6 @@ cxx-compiler = "*"
 [tool.pixi.feature.hpc.pypi-dependencies]
 pyrosm = ">=0.6,<1"
 
-[tool.pixi.feature.hpc.pypi-dependencies]
-pyrosm = ">=0.6,<1"
-
 [tool.pixi.feature.hpc.activation.env]
 ONNXRUNTIME_DIR = "$PIXI_PROJECT_ROOT/build/onnxruntime"
 ONNXRUNTIME_TAG = "v1.20.1"
