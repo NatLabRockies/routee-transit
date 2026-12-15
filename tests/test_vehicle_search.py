@@ -115,7 +115,7 @@ def vehicle_app(tmp_path_factory: pytest.TempPathFactory) -> TransitCompassApp:
 
 
 def test_all_bundled_models_are_covered() -> None:
-    assert len(BUNDLED_MODELS) == 8
+    assert len(BUNDLED_MODELS) == 16
 
 
 @pytest.mark.parametrize("model_name", BUNDLED_MODELS)

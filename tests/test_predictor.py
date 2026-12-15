@@ -20,8 +20,8 @@ class TestPredictor(unittest.TestCase):
         self.assertTrue(self.predictor.trips.empty)
         self.assertTrue(self.predictor.shapes.empty)
 
-    @patch("routee.transit.predictor.Feed.from_dir")
-    def test_load_gtfs_data(self, mock_from_dir: MagicMock) -> None:
+    @patch("routee.transit.predictor.load_gtfs_feed")
+    def test_load_gtfs_data(self, mock_load_gtfs_feed: MagicMock) -> None:
         # Mock Feed
         mock_feed = MagicMock()
 
@@ -38,7 +38,7 @@ class TestPredictor(unittest.TestCase):
         # Mock shapes dataframe
         mock_feed.shapes = pd.DataFrame({"shape_id": ["SH1"]})
 
-        mock_from_dir.return_value = mock_feed
+        mock_load_gtfs_feed.return_value = mock_feed
 
         self.predictor.load_gtfs_data()
 
