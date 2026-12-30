@@ -21,7 +21,7 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import networkx as nx
 import osmnx as ox
@@ -54,7 +54,8 @@ EDGE_TAGS = (
     "service",
 )
 
-_ONEWAY_TRUE = frozenset({"yes", "true", "1", "-1", "reversible"})
+_ONEWAY_FORWARD = frozenset({"yes", "true", "1", "reversible"})
+_ONEWAY_REVERSE = frozenset({"-1", "reverse"})
 _IMPLICIT_ONEWAY_JUNCTIONS = frozenset({"roundabout", "circular"})
 
 
@@ -70,15 +71,22 @@ def local_pbf_dir() -> Path | None:
     return Path(configured) if configured else None
 
 
-def _is_oneway(row: dict[str, Any]) -> bool:
+def _edge_direction(row: dict[str, Any]) -> Literal["forward", "reverse", "both"]:
+    """Resolve travel direction relative to the way's node order."""
     value = row.get("oneway")
-    if isinstance(value, str) and value.strip().lower() in _ONEWAY_TRUE:
-        return True
+    if isinstance(value, str):
+        value = value.strip().lower()
+        if value in _ONEWAY_REVERSE:
+            return "reverse"
+        if value in _ONEWAY_FORWARD:
+            return "forward"
     junction = row.get("junction")
-    return (
+    if (
         isinstance(junction, str)
         and junction.strip().lower() in _IMPLICIT_ONEWAY_JUNCTIONS
-    )
+    ):
+        return "forward"
+    return "both"
 
 
 def graph_from_local_pbf(
@@ -154,10 +162,12 @@ def graph_from_local_pbf(
         geometry = row.get("geometry")
         if geometry is not None:
             attrs["geometry"] = geometry
-        attrs["oneway"] = _is_oneway(row)
+        direction = _edge_direction(row)
+        attrs["oneway"] = direction != "both"
 
-        graph.add_edge(u, v, **attrs)
-        if not attrs["oneway"]:
+        if direction != "reverse":
+            graph.add_edge(u, v, **attrs)
+        if direction != "forward":
             reverse = dict(attrs)
             if isinstance(geometry, LineString):
                 reverse["geometry"] = LineString(list(geometry.coords)[::-1])
